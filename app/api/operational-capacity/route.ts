@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAccess,hasPermission } from "@/lib/access";
 
 export async function GET(request: NextRequest) {
-  const access=await getAccess(request);if(!hasPermission(access.profile,"capacity.view"))return NextResponse.json({error:"لا توجد صلاحية لعرض القدرة التشغيلية"},{status:403});
+  const access=await getAccess(request);if(!hasPermission(access.profile,"capacity.view") && !hasPermission(access.profile,"incidents.create"))return NextResponse.json({error:"لا توجد صلاحية لعرض القدرة التشغيلية"},{status:403});
   // Archived assignments are imported explicitly during data migration. Loading
   // the table must never recreate a row that an administrator has deleted.
   const date = request.nextUrl.searchParams.get("date");
