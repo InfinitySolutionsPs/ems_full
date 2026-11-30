@@ -1104,6 +1104,34 @@ function IncidentForm({
   isAdmin: boolean;
 }) {
   const [emergencyEventOpen, setEmergencyEventOpen] = useState(Boolean(form.emergencyEventType));
+  const [operationalStaff, setOperationalStaff] = useState<any[]>([]);
+  useEffect(() => {
+    if (!form.callDate) { setOperationalStaff([]); return; }
+    const controller = new AbortController();
+    fetch(`/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`, { cache: "no-store", signal: controller.signal })
+      .then(async response => response.ok ? (await response.json()).assignments || [] : [])
+      .then(rows => setOperationalStaff(rows.filter((row:any) =>
+        (!form.station || row.station_name === form.station) &&
+        (!form.shift || row.shift === form.shift) &&
+        row.attendance_status !== "غائب" && row.attendance_status !== "absent"
+      )))
+      .catch(() => setOperationalStaff([]));
+    return () => controller.abort();
+  }, [form.callDate, form.station, form.shift]);
+  const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
+    const text = `${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
+    if (role === "driver") return /سائق|driver/.test(text);
+    if (role === "receiver") return /مستقبل|receiver|dispatcher/.test(text) || !/سائق|driver/.test(text);
+    return true;
+  });
+  const staffSelect = (name:string, label:string, role:string) => {
+    const options = staffForRole(role);
+    return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={!form.callDate || !form.shift || !form.station}>
+      <option value="">{!form.station || !form.shift ? "اختر المحطة والوردية أولًا" : options.length ? "اختر الموظف..." : "لا يوجد موظفون مكلفون"}</option>
+      {options.map((row:any) => <option key={row.staff_id} value={row.full_name}>{row.full_name}{row.job_title ? ` — ${row.job_title}` : ""}</option>)}
+    </select></label>;
+  };
+
   const selectedCenterId = Number(form.center || 0);
   const availableStations = (stationsData || []).filter((s:any) => !selectedCenterId || Number(s.center_id) === selectedCenterId);
   const selectedStation = (stationsData || []).find((s:any) => s.name === form.station);
@@ -1413,12 +1441,12 @@ function IncidentForm({
       {requiresMovement && (
         <FormSection icon={UsersRound} title="طاقم البلاغ">
           <div className="form-grid cols-5">
-            {field("dispatcherPrimary", "المستقبل الرئيسي")}
-            {field("dispatcherSecondary", "المستقبل المساند")}
-            {field("emtDriver", "المسعف السائق")}
-            {field("emtLead", "مسعف قائد")}
-            {field("emtAssist", "مسعف مساعد")}
-            {field("crew", "أفراد الطاقم")}
+            {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", "receiver")}
+            {staffSelect("dispatcherSecondary", "المستقبل المساند", "receiver")}
+            {staffSelect("emtDriver", "المسعف السائق", "driver")}
+            {staffSelect("emtLead", "مسعف قائد", "medical")}
+            {staffSelect("emtAssist", "مسعف مساعد", "medical")}
+            {staffSelect("crew", "أفراد الطاقم", "medical")}
           </div>
         </FormSection>
       )}
