@@ -1119,8 +1119,8 @@ function IncidentForm({
     return () => controller.abort();
   }, [form.callDate, form.station, form.shift]);
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
-    let assignedRole = "";
-    try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {}
+    let assignedRole = row.assignment_role || "";
+    if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
     const text = `${assignedRole} ${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
     if (role === "driver") return /سائق|driver/.test(text);
     if (role === "receiver") return /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
@@ -2771,7 +2771,7 @@ function OperationalCapacity({ data }: { data: any }) {
       stationId: String(x.station_id),
       shift: x.shift,
       dutyType: x.duty_type,
-      assignmentRole: (() => { try { return JSON.parse(x.notes || "{}").role || (x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"); } catch { return x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"; } })(),
+      assignmentRole: x.assignment_role || (() => { try { return JSON.parse(x.notes || "{}").role || (x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"); } catch { return x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"; } })(),
       vehicleId: x.vehicle_id ? String(x.vehicle_id) : "",
       workLocation: x.work_location || "",
       attendanceStatus: x.attendance_status,
