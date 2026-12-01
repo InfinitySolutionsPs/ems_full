@@ -1119,7 +1119,9 @@ function IncidentForm({
     return () => controller.abort();
   }, [form.callDate, form.station, form.shift]);
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
-    const text = `${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
+    let assignedRole = "";
+    try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {}
+    const text = `${assignedRole} ${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
     if (role === "driver") return /سائق|driver/.test(text);
     if (role === "receiver") return /مستقبل رئيسي|receiver|dispatcher/.test(text);
     if (role === "medical") return /مسعف|emt|paramedic/.test(text);
