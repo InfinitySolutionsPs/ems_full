@@ -1121,7 +1121,8 @@ function IncidentForm({
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
     const text = `${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
     if (role === "driver") return /سائق|driver/.test(text);
-    if (role === "receiver") return /مستقبل|receiver|dispatcher/.test(text) || !/سائق|driver/.test(text);
+    if (role === "receiver") return /مستقبل رئيسي|receiver|dispatcher/.test(text);
+    if (role === "medical") return /مسعف|emt|paramedic/.test(text);
     return true;
   });
   const staffSelect = (name:string, label:string, role:string) => {
@@ -2971,6 +2972,9 @@ function OperationalCapacity({ data }: { data: any }) {
                 "معبر رفح",
                 "مهمة خاصة",
                 "مساندة",
+                "سائق",
+                "مسعف",
+                "مستقبل رئيسي",
               ].map((x) => (
                 <option key={x}>{x}</option>
               ))}
