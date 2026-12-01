@@ -2769,10 +2769,11 @@ function OperationalCapacity({ data }: { data: any }) {
       stationId: String(x.station_id),
       shift: x.shift,
       dutyType: x.duty_type,
+      assignmentRole: (() => { try { return JSON.parse(x.notes || "{}").role || (x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"); } catch { return x.duty_type === "تنسيق" ? "سائق" : "مدير مركز"; } })(),
       vehicleId: x.vehicle_id ? String(x.vehicle_id) : "",
       workLocation: x.work_location || "",
       attendanceStatus: x.attendance_status,
-      notes: x.notes || "",
+      notes: (() => { try { return JSON.parse(x.notes || "{}").text || ""; } catch { return x.notes || ""; } })(),
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
