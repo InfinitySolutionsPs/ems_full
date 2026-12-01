@@ -2720,6 +2720,7 @@ function OperationalCapacity({ data }: { data: any }) {
     stationId: "",
     shift: "A",
     dutyType: "دوام مركز",
+    assignmentRole: "مدير مركز",
     vehicleId: "",
     workLocation: "",
     attendanceStatus: "حاضر",
@@ -2751,6 +2752,7 @@ function OperationalCapacity({ data }: { data: any }) {
       stationId: "",
       shift: "A",
       dutyType: "دوام مركز",
+      assignmentRole: "مدير مركز",
       vehicleId: "",
       workLocation: "",
       attendanceStatus: "حاضر",
@@ -2965,19 +2967,15 @@ function OperationalCapacity({ data }: { data: any }) {
               value={draft.dutyType}
               onChange={(e) => setDraft({ ...draft, dutyType: e.target.value })}
             >
-              {[
-                "دوام مركز",
-                "نقطة ميدانية",
-                "تنسيق",
-                "معبر رفح",
-                "مهمة خاصة",
-                "مساندة",
-                "سائق",
-                "مسعف",
-                "مستقبل رئيسي",
-              ].map((x) => (
+              {["دوام مركز", "تنسيق"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
+            </select>
+          </label>
+          <label>
+            الوظيفة
+            <select value={draft.assignmentRole} onChange={(e) => setDraft({ ...draft, assignmentRole: e.target.value })}>
+              {(draft.dutyType === "تنسيق" ? ["سائق", "مسعف"] : ["مدير مركز", "مستقبل رئيسي", "مساند", "سائق", "مسعف"]).map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
           <label>
