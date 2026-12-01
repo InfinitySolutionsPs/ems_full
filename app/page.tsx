@@ -1111,10 +1111,7 @@ function IncidentForm({
     fetch(`/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`, { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? (await response.json()).assignments || [] : [])
       .then(rows => setOperationalStaff(rows.filter((row:any) => {
-        const selectedStation = String(form.station || "").trim().toLowerCase();
-        const assignedStation = String(row.station_name || "").trim().toLowerCase();
-        const stationMatches = !selectedStation || !assignedStation || assignedStation === selectedStation || assignedStation.includes(selectedStation) || selectedStation.includes(assignedStation);
-        return stationMatches && (!form.shift || String(row.shift || "").trim() === String(form.shift).trim()) && row.attendance_status !== "غائب" && row.attendance_status !== "absent";
+        return (!form.shift || String(row.shift || "").trim() === String(form.shift).trim()) && row.attendance_status !== "غائب" && row.attendance_status !== "absent";
       })))
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
@@ -1123,10 +1120,14 @@ function IncidentForm({
     let assignedRole = row.assignment_role || "";
     if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
     const text = `${assignedRole} ${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
-    if (role === "driver") return /سائق|driver/.test(text);
-    if (role === "receiver") return /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
-    if (role === "medical") return /مسعف|emt|paramedic/.test(text);
-    return true;
+    const selectedStation = String(form.station || "").trim().toLowerCase();
+    const assignedStation = String(row.station_name || "").trim().toLowerCase();
+    const stationMatches = !selectedStation || !assignedStation || assignedStation === selectedStation || assignedStation.includes(selectedStation) || selectedStation.includes(assignedStation);
+    const centerMatches = !form.center || String(row.center_id || "") === String(form.center) || String(row.center_name || "").trim() === String(form.center).trim();
+    if (role === "driver") return stationMatches && /سائق|driver/.test(text);
+    if (role === "receiver") return centerMatches && /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
+    if (role === "medical") return stationMatches && /مسعف|emt|paramedic/.test(text);
+    return stationMatches;
   });
   const staffSelect = (name:string, label:string, role:string) => {
     const options = staffForRole(role);
