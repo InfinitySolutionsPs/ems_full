@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
       b.vehicleId || null,
       b.workLocation || null,
       b.attendanceStatus || "حاضر",
-      b.notes || null,
+      b.assignmentRole ? JSON.stringify({ role: b.assignmentRole, text: b.notes || "" }) : (b.notes || null),
       b.id,
     )
     .run();
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
       b.vehicleId || null,
       b.workLocation || null,
       b.attendanceStatus || "حاضر",
-      b.notes || null,
+      b.assignmentRole ? JSON.stringify({ role: b.assignmentRole, text: b.notes || "" }) : (b.notes || null),
       access.email,
     )
     .run();
