@@ -1123,7 +1123,7 @@ function IncidentForm({
     try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {}
     const text = `${assignedRole} ${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
     if (role === "driver") return /سائق|driver/.test(text);
-    if (role === "receiver") return /مستقبل رئيسي|receiver|dispatcher/.test(text);
+    if (role === "receiver") return /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
     if (role === "medical") return /مسعف|emt|paramedic/.test(text);
     return true;
   });
