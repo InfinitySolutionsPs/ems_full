@@ -21,7 +21,17 @@ export async function GET(request: NextRequest) {
   )
     .bind(from, to)
     .all();
-  return NextResponse.json({ assignments: result.results });
+  const assignments = (result.results || []).map((row: any) => {
+    let role = "";
+    let notes = row.notes || "";
+    try {
+      const parsed = JSON.parse(String(row.notes || ""));
+      role = parsed.role || "";
+      notes = parsed.text || "";
+    } catch {}
+    return { ...row, assignment_role: role, notes };
+  });
+  return NextResponse.json({ assignments });
 }
 
 export async function PATCH(request: NextRequest) {
