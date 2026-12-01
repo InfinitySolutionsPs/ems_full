@@ -1119,7 +1119,15 @@ function IncidentForm({
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
   }, [form.callDate, form.station, form.shift]);
-  const staffForRole = (_role:string) => operationalStaff;
+  const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
+    let assignedRole = row.assignment_role || "";
+    if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
+    const text = `${assignedRole} ${row.cadre_type || ""} ${row.job_title || ""} ${row.duty_type || ""}`.toLowerCase();
+    if (role === "driver") return /سائق|driver/.test(text);
+    if (role === "receiver") return /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
+    if (role === "medical") return /مسعف|emt|paramedic/.test(text);
+    return true;
+  });
   const staffSelect = (name:string, label:string, role:string) => {
     const options = staffForRole(role);
     return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={!form.callDate || !form.shift || !form.station}>
