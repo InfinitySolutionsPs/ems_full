@@ -1110,11 +1110,12 @@ function IncidentForm({
     const controller = new AbortController();
     fetch(`/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`, { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? (await response.json()).assignments || [] : [])
-      .then(rows => setOperationalStaff(rows.filter((row:any) =>
-        (!form.station || row.station_name === form.station) &&
-        (!form.shift || row.shift === form.shift) &&
-        row.attendance_status !== "غائب" && row.attendance_status !== "absent"
-      )))
+      .then(rows => setOperationalStaff(rows.filter((row:any) => {
+        const selectedStation = String(form.station || "").trim().toLowerCase();
+        const assignedStation = String(row.station_name || "").trim().toLowerCase();
+        const stationMatches = !selectedStation || !assignedStation || assignedStation === selectedStation || assignedStation.includes(selectedStation) || selectedStation.includes(assignedStation);
+        return stationMatches && (!form.shift || String(row.shift || "").trim() === String(form.shift).trim()) && row.attendance_status !== "غائب" && row.attendance_status !== "absent";
+      })))
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
   }, [form.callDate, form.station, form.shift]);
