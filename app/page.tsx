@@ -1109,21 +1109,25 @@ function IncidentForm({
 }) {
   const [emergencyEventOpen, setEmergencyEventOpen] = useState(Boolean(form.emergencyEventType));
   const [operationalStaff, setOperationalStaff] = useState<any[]>([]);
+  const ruleCenter = (centers || []).find((center:any) => String(center.id) === String(form.center));
+  const isKhanYounisCrossHospital =
+    String(ruleCenter?.name || "").includes("خانيونس") &&
+    String(form.station || "").includes("مستشفى الصليب");
+  const useAllStaff = form.incidentStatus === "coordination" || isKhanYounisCrossHospital;
   useEffect(() => {
-    const isCoordinationStatus = form.incidentStatus === "coordination";
-    if (!isCoordinationStatus && !form.callDate) { setOperationalStaff([]); return; }
+    if (!useAllStaff && !form.callDate) { setOperationalStaff([]); return; }
     const controller = new AbortController();
-    const url = isCoordinationStatus
+    const url = useAllStaff
       ? "/api/operational-capacity?allStaff=1"
       : `/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`;
     fetch(url, { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? (await response.json()).assignments || [] : [])
-      .then(rows => setOperationalStaff(isCoordinationStatus ? rows : rows.filter((row:any) => {
+      .then(rows => setOperationalStaff(useAllStaff ? rows : rows.filter((row:any) => {
         return (!form.shift || String(row.shift || "").trim() === String(form.shift).trim()) && row.attendance_status !== "غائب" && row.attendance_status !== "absent";
       })))
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
-  }, [form.callDate, form.shift, form.incidentStatus]);
+  }, [form.callDate, form.shift, form.incidentStatus, form.center, form.station, useAllStaff]);
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
     let assignedRole = row.assignment_role || "";
     if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
@@ -1150,9 +1154,11 @@ function IncidentForm({
   const selectedCenterId = Number(form.center || 0);
   const availableStations = (stationsData || []).filter((s:any) => !selectedCenterId || Number(s.center_id) === selectedCenterId);
   const selectedStation = (stationsData || []).find((s:any) => s.name === form.station);
-  const availableVehicles = selectedCenterId
-    ? (vehicles || []).filter((v:any) => v.active !== 0 && Number(v.center_id) === selectedCenterId)
-    : [];
+  const availableVehicles = isKhanYounisCrossHospital
+    ? (vehicles || []).filter((v:any) => v.active !== 0)
+    : selectedCenterId
+      ? (vehicles || []).filter((v:any) => v.active !== 0 && Number(v.center_id) === selectedCenterId)
+      : [];
   const selectableVehicles = isAdmin ? availableVehicles : availableVehicles.filter((v:any) => !v.odometer_blocking_incident);
   const selectedVehicle = (vehicles || []).find((v:any)=>v.plate_number===form.vehicle);
   const incidentStatus = form.incidentStatus || "completed";
@@ -1456,11 +1462,11 @@ function IncidentForm({
       {requiresMovement && (
         <FormSection icon={UsersRound} title="طاقم البلاغ">
           <div className="form-grid cols-5">
-            {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", isCoordination ? "all" : "receiver")}
-            {staffSelect("dispatcherSecondary", "المستقبل المساند", isCoordination ? "all" : "receiver")}
-            {staffSelect("emtDriver", "المسعف السائق", isCoordination ? "all" : "driver")}
-            {staffSelect("emtLead", "مسعف قائد", isCoordination ? "all" : "medical")}
-            {staffSelect("emtAssist", "مسعف مساعد", isCoordination ? "all" : "medical")}
+            {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", useAllStaff ? "all" : "receiver")}
+            {staffSelect("dispatcherSecondary", "المستقبل المساند", useAllStaff ? "all" : "receiver")}
+            {staffSelect("emtDriver", "المسعف السائق", useAllStaff ? "all" : "driver")}
+            {staffSelect("emtLead", "مسعف قائد", useAllStaff ? "all" : "medical")}
+            {staffSelect("emtAssist", "مسعف مساعد", useAllStaff ? "all" : "medical")}
           </div>
         </FormSection>
       )}
@@ -1695,8 +1701,12 @@ function Records({
   const paginatedRows = rows.slice((activeRecordPage - 1) * recordPageSize, activeRecordPage * recordPageSize);
   const editCenterId = String(incidentDraft.center || "");
   const editStations = (stationsData || []).filter((station:any) => String(station.center_id) === editCenterId);
+  const editRuleCenter = (centers || []).find((center:any) => String(center.id) === editCenterId);
+  const editIsKhanYounisCrossHospital =
+    String(editRuleCenter?.name || "").includes("خانيونس") &&
+    String(incidentDraft.station || "").includes("مستشفى الصليب");
   const editVehicles = (vehicles || []).filter((vehicle:any) =>
-    String(vehicle.center_id) === editCenterId &&
+    (editIsKhanYounisCrossHospital || String(vehicle.center_id) === editCenterId) &&
     (vehicle.active !== 0 || vehicle.plate_number === incidentDraft.vehicle)
   );
   let editAdditionalBeneficiaries: any[] = [];
