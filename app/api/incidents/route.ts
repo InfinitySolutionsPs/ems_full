@@ -163,7 +163,6 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   if (access.profile?.role === "station_user") {
-    if (isDraft && !clean(body.station)) body.station = access.profile.station || "";
     if (!(await stationInUserCenter(access.profile, body.station, isDraft)))
       return NextResponse.json({ error: "يمكنك الإدخال لمحطات المركز المحدد في حسابك فقط" }, { status: 403 });
   }
@@ -206,7 +205,7 @@ export async function POST(request: NextRequest) {
     String(body.dropoffType || "").startsWith("Hospital")
   )
     required.push("dropoffLocation");
-  const missing = isDraft ? [] : required.filter((key) => !clean(body[key]));
+  const missing = required.filter((key) => !clean(body[key]) && (!isDraft || key === "center" || key === "station"));
   if (missing.length) {
     const labels: Record<string,string> = {
       center: "اسم المركز",
@@ -351,6 +350,11 @@ export async function PATCH(request: NextRequest) {
     if (Array.isArray(value)) additionalBeneficiaries = value.filter((row): row is Record<string,unknown> => Boolean(row && typeof row === "object"));
   } catch {
     return NextResponse.json({ error: "بيانات المستفيدين الإضافيين غير صالحة" }, { status: 400 });
+  }
+  const locationMissing = ["center", "station"].filter((key) => !clean(body[key]));
+  if (locationMissing.length) {
+    const labels: Record<string,string> = { center: "اسم المركز", station: "اسم المحطة" };
+    return NextResponse.json({ error: `لا يمكن حفظ البلاغ قبل استكمال: ${locationMissing.map((key) => labels[key]).join("، ")}`, fields: locationMissing }, { status: 400 });
   }
   if (submissionAction === "approve") {
     const required = ["center","station","shift","callDate","callTime"];
