@@ -4,6 +4,16 @@ import { getAccess,hasPermission } from "@/lib/access";
 
 export async function GET(request: NextRequest) {
   const access=await getAccess(request);if(!hasPermission(access.profile,"capacity.view") && !hasPermission(access.profile,"incidents.create"))return NextResponse.json({error:"لا توجد صلاحية لعرض القدرة التشغيلية"},{status:403});
+  const allStaff = request.nextUrl.searchParams.get("allStaff") === "1";
+  if (allStaff) {
+    const result = await env.DB.prepare(
+      `SELECT s.id staff_id, s.full_name, s.cadre_type, s.job_title
+       FROM staff s
+       ORDER BY s.full_name`,
+    ).all();
+    return NextResponse.json({ assignments: result.results || [] });
+  }
+
   // Archived assignments are imported explicitly during data migration. Loading
   // the table must never recreate a row that an administrator has deleted.
   const date = request.nextUrl.searchParams.get("date");
