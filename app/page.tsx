@@ -1452,17 +1452,11 @@ function IncidentForm({
       {requiresMovement && (
         <FormSection icon={UsersRound} title="طاقم البلاغ">
           <div className="form-grid cols-5">
-            {isCoordination ? (
-              staffSelect("crew", "أفراد الطاقم", "all")
-            ) : (
-              <>
-                {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", "receiver")}
-                {staffSelect("dispatcherSecondary", "المستقبل المساند", "receiver")}
-                {staffSelect("emtDriver", "المسعف السائق", "driver")}
-                {staffSelect("emtLead", "مسعف قائد", "medical")}
-                {staffSelect("emtAssist", "مسعف مساعد", "medical")}
-              </>
-            )}
+            {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", isCoordination ? "all" : "receiver")}
+            {staffSelect("dispatcherSecondary", "المستقبل المساند", isCoordination ? "all" : "receiver")}
+            {staffSelect("emtDriver", "المسعف السائق", isCoordination ? "all" : "driver")}
+            {staffSelect("emtLead", "مسعف قائد", isCoordination ? "all" : "medical")}
+            {staffSelect("emtAssist", "مسعف مساعد", isCoordination ? "all" : "medical")}
           </div>
         </FormSection>
       )}
