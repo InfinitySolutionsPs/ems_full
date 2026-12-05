@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "حالة البلاغ غير صالحة" }, { status: 400 });
   const coordinationType = String(body.coordinationType || "");
   const coordinationAgency = String(body.coordinationAgency || "");
-  const coordinationTypes = ["yellow_line", "evacuation", "returnees", "red_cross_hospital"];
+  const coordinationTypes = ["yellow_line", "evacuation", "returnees"];
   const coordinationAgencies = ["WHO", "OCHA", "red_cross", "other"];
   if (!isDraft && incidentStatus === "coordination" && !coordinationTypes.includes(coordinationType))
     return NextResponse.json({ error: "يرجى اختيار نوع التنسيق" }, { status: 400 });
@@ -338,7 +338,7 @@ export async function PATCH(request: NextRequest) {
   const coordinationAgency = String(body.coordinationAgency || current.coordination_agency || "");
   if (!["cancelled_before_dispatch", "cancelled_after_dispatch", "completed", "coordination"].includes(incidentStatus))
     return NextResponse.json({ error: "حالة البلاغ غير صالحة" }, { status: 400 });
-  if (submissionAction === "approve" && incidentStatus === "coordination" && !["yellow_line", "evacuation", "returnees", "red_cross_hospital"].includes(coordinationType))
+  if (submissionAction === "approve" && incidentStatus === "coordination" && !["yellow_line", "evacuation", "returnees"].includes(coordinationType))
     return NextResponse.json({ error: "يرجى اختيار نوع التنسيق" }, { status: 400 });
   if (submissionAction === "approve" && incidentStatus === "coordination" && !["WHO", "OCHA", "red_cross", "other"].includes(coordinationAgency))
     return NextResponse.json({ error: "يرجى اختيار جهة التنسيق" }, { status: 400 });
