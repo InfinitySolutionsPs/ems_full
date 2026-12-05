@@ -1252,7 +1252,7 @@ function IncidentForm({
               cancelled_after_dispatch: "ملغي بعد تحرك المركبة",
             },
           )}
-          {isCoordination && select("coordinationType", "نوع التنسيق", ["yellow_line", "evacuation", "returnees", "red_cross_hospital"], true, { yellow_line:"تنسيق الخط الأصفر", evacuation:"تنسيق إجلاء", returnees:"تنسيق عائدين", red_cross_hospital:"تنسيق مستشفى الصليب" })}
+          {isCoordination && select("coordinationType", "نوع التنسيق", ["yellow_line", "evacuation", "returnees"], true, { yellow_line:"تنسيق الخط الأصفر", evacuation:"تنسيق إجلاء", returnees:"تنسيق عائدين" })}
           {isCoordination && select("coordinationAgency", "جهة التنسيق", ["WHO", "OCHA", "red_cross", "other"], true, { WHO:"WHO", OCHA:"OCHA", red_cross:"الصليب الأحمر", other:"أخرى" })}
           {field("callDate", "تاريخ البلاغ", "date", true)}
           <label>
@@ -1945,7 +1945,7 @@ function Records({
               </label>
               {[
                 ["incidentStatus", "حالة البلاغ", "select", [["completed","عملية النقل مكتملة"],["coordination","تنسيق"],["cancelled_before_dispatch","ملغي قبل التحرك"],["cancelled_after_dispatch","ملغي بعد التحرك"]]],
-                ...(incidentDraft.incidentStatus === "coordination" ? [["coordinationType", "نوع التنسيق", "select", [["yellow_line","تنسيق الخط الأصفر"],["evacuation","تنسيق إجلاء"],["returnees","تنسيق عائدين"],["red_cross_hospital","تنسيق مستشفى الصليب"]]]] : []),
+                ...(incidentDraft.incidentStatus === "coordination" ? [["coordinationType", "نوع التنسيق", "select", [["yellow_line","تنسيق الخط الأصفر"],["evacuation","تنسيق إجلاء"],["returnees","تنسيق عائدين"]]]] : []),
                 ...(incidentDraft.incidentStatus === "coordination" ? [["coordinationAgency", "جهة التنسيق", "select", [["WHO","WHO"],["OCHA","OCHA"],["red_cross","الصليب الأحمر"],["other","أخرى"]]]] : []),
                 ["beneficiaryName", "اسم المستفيد", "text"],
                 ...(incidentDraft.incidentStatus === "coordination" && incidentDraft.coordinationType === "evacuation" ? [["companionCount", "عدد المرافقين", "number"]] : []),
@@ -3192,7 +3192,7 @@ function CoordinationView() {
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   const pageNumbers = Array.from({length: totalPages}, (_, i) => i + 1);
   const agencyLabel: Record<string,string> = { WHO:"WHO", OCHA:"OCHA", red_cross:"الصليب الأحمر", other:"أخرى" };
-  const typeLabel: Record<string,string> = { yellow_line:"تنسيق الخط الأصفر", evacuation:"تنسيق إجلاء", returnees:"تنسيق عائدين", red_cross_hospital:"تنسيق مستشفى الصليب" };
+  const typeLabel: Record<string,string> = { yellow_line:"تنسيق الخط الأصفر", evacuation:"تنسيق إجلاء", returnees:"تنسيق عائدين" };
   const totalPatients = filtered.reduce((sum, x) => sum + Number(x.beneficiary_count || x.ambulance_patients || 0), 0);
   const totalVehicles = filtered.filter((x) => x.vehicle || x.vehicle_id).length;
   return (
@@ -3207,7 +3207,7 @@ function CoordinationView() {
           <label>من تاريخ<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
           <label>إلى تاريخ<input type="date" min={from} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} /></label>
           <label>جهة التنسيق<select value={agency} onChange={(e) => { setAgency(e.target.value); setPage(1); }}><option value="all">جميع الجهات</option><option value="WHO">WHO</option><option value="OCHA">OCHA</option><option value="red_cross">الصليب الأحمر</option><option value="other">أخرى</option></select></label>
-          <label>نوع التنسيق<select value={coordinationType} onChange={(e) => { setCoordinationType(e.target.value); setPage(1); }}><option value="all">جميع الأنواع</option><option value="yellow_line">تنسيق الخط الأصفر</option><option value="evacuation">تنسيق إجلاء</option><option value="returnees">تنسيق عائدين</option><option value="red_cross_hospital">تنسيق مستشفى الصليب</option></select></label>
+          <label>نوع التنسيق<select value={coordinationType} onChange={(e) => { setCoordinationType(e.target.value); setPage(1); }}><option value="all">جميع الأنواع</option><option value="yellow_line">تنسيق الخط الأصفر</option><option value="evacuation">تنسيق إجلاء</option><option value="returnees">تنسيق عائدين</option></select></label>
           <label>حالة البلاغ<select value={approvalStatus} onChange={(e) => { setApprovalStatus(e.target.value); setPage(1); }}><option value="all">كل الحالات</option><option value="draft">مسودة</option><option value="approved">معتمد</option></select></label>
           <button type="button" className="ghost" onClick={load}><RefreshCw /> تحديث</button>
         </div>
