@@ -1106,16 +1106,20 @@ function IncidentForm({
   const [emergencyEventOpen, setEmergencyEventOpen] = useState(Boolean(form.emergencyEventType));
   const [operationalStaff, setOperationalStaff] = useState<any[]>([]);
   useEffect(() => {
-    if (!form.callDate) { setOperationalStaff([]); return; }
+    const isCoordinationStatus = form.incidentStatus === "coordination";
+    if (!isCoordinationStatus && !form.callDate) { setOperationalStaff([]); return; }
     const controller = new AbortController();
-    fetch(`/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`, { cache: "no-store", signal: controller.signal })
+    const url = isCoordinationStatus
+      ? "/api/operational-capacity?allStaff=1"
+      : `/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`;
+    fetch(url, { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? (await response.json()).assignments || [] : [])
-      .then(rows => setOperationalStaff(rows.filter((row:any) => {
+      .then(rows => setOperationalStaff(isCoordinationStatus ? rows : rows.filter((row:any) => {
         return (!form.shift || String(row.shift || "").trim() === String(form.shift).trim()) && row.attendance_status !== "غائب" && row.attendance_status !== "absent";
       })))
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
-  }, [form.callDate, form.station, form.shift]);
+  }, [form.callDate, form.shift, form.incidentStatus]);
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
     let assignedRole = row.assignment_role || "";
     if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
@@ -1133,8 +1137,8 @@ function IncidentForm({
   const staffSelect = (name:string, label:string, role:string) => {
     const options = staffForRole(role);
     const requiresLocation = role !== "all";
-    return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={!form.callDate || !form.shift || (requiresLocation && !form.station)}>
-      <option value="">{requiresLocation && (!form.station || !form.shift) ? "اختر المحطة والوردية أولًا" : options.length ? "اختر الموظف..." : "لا يوجد موظفون مكلفون"}</option>
+    return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={requiresLocation && (!form.callDate || !form.shift || !form.station)}>
+      <option value="">{requiresLocation && (!form.station || !form.shift) ? "اختر المحطة والوردية أولًا" : options.length ? "اختر الموظف..." : "لا يوجد موظفون"}</option>
       {options.map((row:any) => <option key={row.staff_id} value={row.full_name}>{row.full_name}{row.job_title ? ` — ${row.job_title}` : ""}</option>)}
     </select></label>;
   };
@@ -1448,12 +1452,17 @@ function IncidentForm({
       {requiresMovement && (
         <FormSection icon={UsersRound} title="طاقم البلاغ">
           <div className="form-grid cols-5">
-            {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", "receiver")}
-            {staffSelect("dispatcherSecondary", "المستقبل المساند", "receiver")}
-            {staffSelect("emtDriver", "المسعف السائق", "driver")}
-            {staffSelect("emtLead", "مسعف قائد", "medical")}
-            {staffSelect("emtAssist", "مسعف مساعد", "medical")}
-            {isCoordination && staffSelect("crew", "أفراد الطاقم", "all")}
+            {isCoordination ? (
+              staffSelect("crew", "أفراد الطاقم", "all")
+            ) : (
+              <>
+                {staffSelect("dispatcherPrimary", "المستقبل الرئيسي", "receiver")}
+                {staffSelect("dispatcherSecondary", "المستقبل المساند", "receiver")}
+                {staffSelect("emtDriver", "المسعف السائق", "driver")}
+                {staffSelect("emtLead", "مسعف قائد", "medical")}
+                {staffSelect("emtAssist", "مسعف مساعد", "medical")}
+              </>
+            )}
           </div>
         </FormSection>
       )}
