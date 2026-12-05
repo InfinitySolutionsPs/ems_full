@@ -1124,6 +1124,7 @@ function IncidentForm({
     const assignedStation = String(row.station_name || "").trim().toLowerCase();
     const stationMatches = !selectedStation || !assignedStation || assignedStation === selectedStation || assignedStation.includes(selectedStation) || selectedStation.includes(assignedStation);
     const centerMatches = !form.center || String(row.center_id || "") === String(form.center) || String(row.center_name || "").trim() === String(form.center).trim();
+    if (role === "all") return true;
     if (role === "driver") return stationMatches && /سائق|driver/.test(text);
     if (role === "receiver") return centerMatches && /مستقبل رئيسي|مساند|receiver|dispatcher/.test(text);
     if (role === "medical") return stationMatches && /مسعف|emt|paramedic/.test(text);
@@ -1451,6 +1452,7 @@ function IncidentForm({
             {staffSelect("emtDriver", "المسعف السائق", "driver")}
             {staffSelect("emtLead", "مسعف قائد", "medical")}
             {staffSelect("emtAssist", "مسعف مساعد", "medical")}
+            {isCoordination && staffSelect("crew", "موظف التنسيق", "all")}
           </div>
         </FormSection>
       )}
