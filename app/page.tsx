@@ -437,6 +437,10 @@ export default function HomePage() {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const submissionAction = submitter?.value === "approve" ? "approve" : "draft";
+    if (!form.center || !form.station) {
+      toast.error("يرجى اختيار المركز والمحطة قبل حفظ البلاغ");
+      return;
+    }
     const response = await fetch("/api/incidents", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1771,7 +1775,7 @@ function Records({
       .finally(onInitialIncidentHandled);
     return()=>controller.abort();
   },[initialIncidentId]);
-  const updateIncident = async (requestedAction?:"draft"|"approve") => { setSaving(true); try { const submissionAction=requestedAction||(selected?.approval_status==="approved"?"approve":"draft"); const r=await fetch("/api/incidents",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({...incidentDraft,submissionAction})}); const v=await r.json(); if(!r.ok) throw Error(v.error||"تعذر تعديل البلاغ"); const added=Number(v.createdCount||0); toast.success(`${submissionAction==="approve"?"تم اعتماد البلاغ وحفظ بياناته":"تم حفظ المسودة بالوضع الحالي"}${added?`، وإضافة ${added} مستفيد بكود مستقل`:""}`); setSelected(null); setEditing(false); onRefresh(); } catch(e) { toast.error(String(e).replace(/^Error: /,"")); } finally { setSaving(false); } };
+  const updateIncident = async (requestedAction?:"draft"|"approve") => { if (!incidentDraft.center || !incidentDraft.station) { toast.error("يرجى اختيار المركز والمحطة قبل حفظ البلاغ"); return; } setSaving(true); try { const submissionAction=requestedAction||(selected?.approval_status==="approved"?"approve":"draft"); const r=await fetch("/api/incidents",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({...incidentDraft,submissionAction})}); const v=await r.json(); if(!r.ok) throw Error(v.error||"تعذر تعديل البلاغ"); const added=Number(v.createdCount||0); toast.success(`${submissionAction==="approve"?"تم اعتماد البلاغ وحفظ بياناته":"تم حفظ المسودة بالوضع الحالي"}${added?`، وإضافة ${added} مستفيد بكود مستقل`:""}`); setSelected(null); setEditing(false); onRefresh(); } catch(e) { toast.error(String(e).replace(/^Error: /,"")); } finally { setSaving(false); } };
   const deleteIncidentRecord = async (incident:any, closeModal=false) => { if(!isAdmin || !incident) return; if(!window.confirm(`هل تريدين حذف البلاغ ${incident.incident_number} نهائيًا؟ لا يمكن التراجع عن الحذف.`)) return; setSaving(true); try { const r=await fetch(`/api/incidents?id=${incident.id}`,{method:"DELETE"}); const v=await r.json(); if(!r.ok) throw Error(v.error||"تعذر حذف البلاغ"); toast.success(`تم حذف البلاغ ${incident.incident_number}`); if(closeModal)setSelected(null); onRefresh(); } catch(e) { toast.error(String(e).replace(/^Error: /,"")); } finally { setSaving(false); } };
   const deleteIncident = async () => { if(selected) await deleteIncidentRecord(selected,true); };
   const mayEditSelected = !!selected && (selected.approval_status === "approved" ? canEditApproved : canEdit || (selected.approval_status === "draft" && Number(selected.created_by_user_id) === Number(currentUser?.id)));
@@ -1895,6 +1899,7 @@ function Records({
               <label>
                 المركز
                 <select
+                  required
                   disabled={!editing}
                   value={editCenterId}
                   onChange={(e) => setIncidentDraft({
@@ -1912,6 +1917,7 @@ function Records({
               <label>
                 المحطة
                 <select
+                  required
                   disabled={!editing || !editCenterId}
                   value={incidentDraft.station || ""}
                   onChange={(e) => setIncidentDraft({ ...incidentDraft, station: e.target.value })}
