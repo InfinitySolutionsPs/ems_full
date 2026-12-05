@@ -326,7 +326,6 @@ export async function PATCH(request: NextRequest) {
   if (current.approval_status === "approved" ? !canEditApproved : !(ownsDraft || canEditOther))
     return NextResponse.json({ error: "البلاغ المعتمد مقفل، وتعديله يحتاج صلاحية خاصة" }, { status: 403 });
   if (access.profile.role === "station_user") {
-    if (submissionAction === "draft" && !clean(body.station)) body.station = current.station || access.profile.station || "";
     if (!(await stationInUserCenter(access.profile, current.station, true)) || !(await stationInUserCenter(access.profile, body.station, submissionAction === "draft")))
       return NextResponse.json({ error: "يمكنك تعديل بلاغات المركز المحدد في حسابك فقط" }, { status: 403 });
   }
