@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAccess, hasPermission } from "@/lib/access";
 
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+const isCrossHospitalStation = (station: unknown) =>
+  String(station || "").includes("مستشفى الصليب");
 const incidentTimeFields = ["entryTime","callTime","dispatchTime","arrivalTime","hospitalTime","clearTime","returnTime"] as const;
 const normalizeTime24 = (value: unknown) => {
   const raw = String(value ?? "").trim();
@@ -242,9 +244,12 @@ export async function POST(request: NextRequest) {
   try {
     const incidentCode = String(clean(body.incidentCode) || await nextIncidentCode());
     const incidentNumber = String(clean(body.incidentNumber) || incidentCode);
-    const chosenVehicle = requiresMovement && body.vehicle ? await env.DB.prepare(`SELECT v.id,v.mileage_km,
+    const crossHospitalStation = isCrossHospitalStation(body.station);
+    const chosenVehicle = requiresMovement && body.vehicle ? await env.DB.prepare(crossHospitalStation ? `SELECT v.id,v.mileage_km,
       (SELECT i.incident_number FROM incidents i WHERE i.vehicle_id=v.id AND i.approval_status='draft' AND COALESCE(i.beneficiary_sequence,1)=1 AND (i.km_start IS NULL OR i.km_end IS NULL OR i.km_end<i.km_start) ORDER BY i.updated_at DESC,i.id DESC LIMIT 1) odometer_blocking_incident
-      FROM vehicles v JOIN stations s ON s.center_id=v.center_id WHERE v.plate_number=? AND v.active=1 AND s.name=?`).bind(body.vehicle,body.station).first<{id:number;mileage_km:number|null;odometer_blocking_incident:string|null}>() : null;
+      FROM vehicles v WHERE v.plate_number=? AND v.active=1` : `SELECT v.id,v.mileage_km,
+      (SELECT i.incident_number FROM incidents i WHERE i.vehicle_id=v.id AND i.approval_status='draft' AND COALESCE(i.beneficiary_sequence,1)=1 AND (i.km_start IS NULL OR i.km_end IS NULL OR i.km_end<i.km_start) ORDER BY i.updated_at DESC,i.id DESC LIMIT 1) odometer_blocking_incident
+      FROM vehicles v JOIN stations s ON s.center_id=v.center_id WHERE v.plate_number=? AND v.active=1 AND s.name=?`).bind(...(crossHospitalStation ? [body.vehicle] : [body.vehicle,body.station])).first<{id:number;mileage_km:number|null;odometer_blocking_incident:string|null}>() : null;
     if (requiresMovement && body.vehicle && !chosenVehicle) return NextResponse.json({error:"المركبة لا تتبع المحطة المختارة أو أنها خارج الخدمة"},{status:400});
     if (chosenVehicle?.odometer_blocking_incident && access.profile?.role !== "admin") return NextResponse.json({error:`المركبة مرتبطة بالبلاغ المفتوح ${chosenVehicle.odometer_blocking_incident}. أدخلي عداد النهاية الصحيح واحفظي البلاغ أولًا`},{status:409});
     kmStart=chosenVehicle?Number(chosenVehicle.mileage_km||0):0;
@@ -372,9 +377,12 @@ export async function PATCH(request: NextRequest) {
   let kmStart = 0;
   const requestedKmStart = body.kmStart === "" || body.kmStart == null ? null : Number(body.kmStart);
   const kmEnd = body.kmEnd === "" || body.kmEnd == null ? null : Number(body.kmEnd);
-  const chosenVehicle = requiresMovement && body.vehicle ? await env.DB.prepare(`SELECT v.id,v.mileage_km,
+  const crossHospitalStation = isCrossHospitalStation(body.station);
+  const chosenVehicle = requiresMovement && body.vehicle ? await env.DB.prepare(crossHospitalStation ? `SELECT v.id,v.mileage_km,
     (SELECT i.incident_number FROM incidents i WHERE i.vehicle_id=v.id AND i.id<>? AND i.approval_status='draft' AND COALESCE(i.beneficiary_sequence,1)=1 AND (i.km_start IS NULL OR i.km_end IS NULL OR i.km_end<i.km_start) ORDER BY i.updated_at DESC,i.id DESC LIMIT 1) odometer_blocking_incident
-    FROM vehicles v JOIN stations s ON s.center_id=v.center_id WHERE v.plate_number=? AND s.name=?`).bind(body.id,body.vehicle,body.station).first<{id:number;mileage_km:number|null;odometer_blocking_incident:string|null}>() : null;
+    FROM vehicles v WHERE v.plate_number=?` : `SELECT v.id,v.mileage_km,
+    (SELECT i.incident_number FROM incidents i WHERE i.vehicle_id=v.id AND i.id<>? AND i.approval_status='draft' AND COALESCE(i.beneficiary_sequence,1)=1 AND (i.km_start IS NULL OR i.km_end IS NULL OR i.km_end<i.km_start) ORDER BY i.updated_at DESC,i.id DESC LIMIT 1) odometer_blocking_incident
+    FROM vehicles v JOIN stations s ON s.center_id=v.center_id WHERE v.plate_number=? AND s.name=?`).bind(...(crossHospitalStation ? [body.id,body.vehicle] : [body.id,body.vehicle,body.station])).first<{id:number;mileage_km:number|null;odometer_blocking_incident:string|null}>() : null;
   if (submissionAction === "approve" && requiresMovement && body.vehicle && !chosenVehicle) return NextResponse.json({error:"المركبة لا تتبع المحطة المختارة"},{status:400});
   if (chosenVehicle?.odometer_blocking_incident && access.profile.role !== "admin") return NextResponse.json({error:`المركبة مرتبطة بالبلاغ المفتوح ${chosenVehicle.odometer_blocking_incident}. يجب تصحيح عداد نهايته أولًا`},{status:409});
   const sameVehicle = chosenVehicle && Number(current.vehicle_id) === Number(chosenVehicle.id);
