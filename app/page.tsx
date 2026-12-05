@@ -1132,8 +1132,9 @@ function IncidentForm({
   });
   const staffSelect = (name:string, label:string, role:string) => {
     const options = staffForRole(role);
-    return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={!form.callDate || !form.shift || !form.station}>
-      <option value="">{!form.station || !form.shift ? "اختر المحطة والوردية أولًا" : options.length ? "اختر الموظف..." : "لا يوجد موظفون مكلفون"}</option>
+    const requiresLocation = role !== "all";
+    return <label>{label}<select value={form[name] || ""} onChange={e => setField(name, e.target.value)} disabled={!form.callDate || !form.shift || (requiresLocation && !form.station)}>
+      <option value="">{requiresLocation && (!form.station || !form.shift) ? "اختر المحطة والوردية أولًا" : options.length ? "اختر الموظف..." : "لا يوجد موظفون مكلفون"}</option>
       {options.map((row:any) => <option key={row.staff_id} value={row.full_name}>{row.full_name}{row.job_title ? ` — ${row.job_title}` : ""}</option>)}
     </select></label>;
   };
@@ -1452,7 +1453,7 @@ function IncidentForm({
             {staffSelect("emtDriver", "المسعف السائق", "driver")}
             {staffSelect("emtLead", "مسعف قائد", "medical")}
             {staffSelect("emtAssist", "مسعف مساعد", "medical")}
-            {isCoordination && staffSelect("crew", "موظف التنسيق", "all")}
+            {isCoordination && staffSelect("crew", "أفراد الطاقم", "all")}
           </div>
         </FormSection>
       )}
