@@ -1451,7 +1451,6 @@ function IncidentForm({
             {staffSelect("emtDriver", "المسعف السائق", "driver")}
             {staffSelect("emtLead", "مسعف قائد", "medical")}
             {staffSelect("emtAssist", "مسعف مساعد", "medical")}
-            {staffSelect("crew", "أفراد الطاقم", "medical")}
           </div>
         </FormSection>
       )}
