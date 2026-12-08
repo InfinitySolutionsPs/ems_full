@@ -48,6 +48,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { operationalCapacityDate } from "@/lib/shift-date";
 import {
   Area,
   AreaChart,
@@ -1117,9 +1118,10 @@ function IncidentForm({
   useEffect(() => {
     if (!useAllStaff && !form.callDate) { setOperationalStaff([]); return; }
     const controller = new AbortController();
+    const capacityDate = operationalCapacityDate(form.callDate, form.shift, form.callTime);
     const url = useAllStaff
       ? "/api/operational-capacity?allStaff=1"
-      : `/api/operational-capacity?date=${encodeURIComponent(form.callDate)}`;
+      : `/api/operational-capacity?date=${encodeURIComponent(capacityDate)}`;
     fetch(url, { cache: "no-store", signal: controller.signal })
       .then(async response => response.ok ? (await response.json()).assignments || [] : [])
       .then(rows => setOperationalStaff(useAllStaff ? rows : rows.filter((row:any) => {
@@ -1127,7 +1129,7 @@ function IncidentForm({
       })))
       .catch(() => setOperationalStaff([]));
     return () => controller.abort();
-  }, [form.callDate, form.shift, form.incidentStatus, form.center, form.station, useAllStaff]);
+  }, [form.callDate, form.callTime, form.shift, form.incidentStatus, form.center, form.station, useAllStaff]);
   const staffForRole = (role:string) => operationalStaff.filter((row:any) => {
     let assignedRole = row.assignment_role || "";
     if (!assignedRole) { try { assignedRole = JSON.parse(row.notes || "{}").role || ""; } catch {} }
