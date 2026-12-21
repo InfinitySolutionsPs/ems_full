@@ -12,20 +12,10 @@ export async function GET(request: NextRequest) {
   const access = await getAccess(request);
   if (!hasPermission(access.profile,"fleet.view")) return reply("لا توجد صلاحية لعرض الأسطول", 403);
   if (!access.profile) return reply("يرجى تسجيل الدخول",401);
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO stations (code,name,governorate) VALUES ('GAZ','محطة غزة','غزة') ON CONFLICT(code) DO NOTHING"),
-    env.DB.prepare("INSERT INTO stations (code,name,governorate) VALUES ('JAB','محطة جباليا','شمال غزة') ON CONFLICT(code) DO NOTHING"),
-    env.DB.prepare("INSERT INTO stations (code,name,governorate) VALUES ('DEI','محطة دير البلح','الوسطى') ON CONFLICT(code) DO NOTHING"),
-  ]);
-  const existingFleet=await env.DB.prepare("SELECT plate_number FROM vehicles").all();
-  const knownFleet=new Set(existingFleet.results.map((x:any)=>String(x.plate_number).replace(/\s/g,"")));
   const deletedFleetRows=await env.DB.prepare("SELECT key FROM system_settings WHERE key LIKE 'deleted_vehicle_%'").all();
   const deletedFleet=new Set(deletedFleetRows.results.map((x:any)=>String(x.key).slice("deleted_vehicle_".length)));
-  const stationRows=await env.DB.prepare("SELECT code,center_id FROM stations").all();
-  const centerIds=new Map(stationRows.results.map((x:any)=>[x.code,Number(x.center_id)]));
-  const stationCode=(location:string)=>String(location||"").includes("دير")?"DEI":String(location||"").includes("جباليا")?"JAB":"GAZ";
-  const pending=fleet.filter((v:any)=>{const plate=String(v.plate).replace(/\s/g,"");return !knownFleet.has(plate)&&!deletedFleet.has(plate);});
-  for(let i=0;i<pending.length;i+=40) await env.DB.batch(pending.slice(i,i+40).map((v:any)=>env.DB.prepare("INSERT INTO vehicles (plate_number,manufacturer,model,production_year,chassis_number,fuel_type,mileage_km,ambulance_type,usage_status,work_location,service_status,active,fleet_source_row,center_id) VALUES (?,?,?,?,?,?,?,?,? ,?,'active',1,?,?) ON CONFLICT(plate_number) DO NOTHING").bind(v.plate,v.manufacturer||null,v.model||null,Number(v.productionYear)||null,v.chassis||null,v.fuelType||null,Number(v.mileage)||null,v.ambulanceType||null,v.usage||null,v.location||null,v.sourceRow,centerIds.get(stationCode(v.location))||null)));
+  // Viewing the fleet must only read the database. The bundled fleet file is
+  // used exclusively by the explicit POST import action below.
   const station = access.profile.role === "station_user" ? access.profile.station : null;
   const query = new URL(request.url).searchParams;
   const from = query.get("from") || "1900-01-01";
@@ -63,13 +53,11 @@ export async function GET(request: NextRequest) {
   ]);
   const normalize = (v: unknown) => text(v).replace(/\s/g, "");
   const plates = new Set(available.map((v:any)=>normalize(v.plate_number)));
-  const existingPlates = new Set(visibleVehicles.map((v:any)=>normalize(v.plate_number)));
-  const pendingImportCount = access.profile.role === "admin" ? fleet.filter(v=>v.plate!=="3-2003-55" && v.plate!=="3-0257-55" && !existingPlates.has(normalize(v.plate))).length : 0;
   const allowedStationNames = scope?.center_id ? new Set((await env.DB.prepare("SELECT name FROM stations WHERE center_id=?").bind(scope.center_id).all()).results.map((row:any)=>String(row.name))) : null;
-  return NextResponse.json({ vehicles: available, canEditVehicles: hasPermission(access.profile,"fleet.manage"), canDeleteVehicles: hasPermission(access.profile,"fleet.manage"), pendingImportCount, fuel: fuel.results.filter((r:any)=>ids.has(Number(r.vehicle_id))),
+  return NextResponse.json({ vehicles: available, canEditVehicles: hasPermission(access.profile,"fleet.manage"), canDeleteVehicles: hasPermission(access.profile,"fleet.manage"), pendingImportCount:0, fuel: fuel.results.filter((r:any)=>ids.has(Number(r.vehicle_id))),
     movements: movements.results.filter((r:any)=>ids.has(Number(r.vehicle_id))),
     incidents: incidents.results.filter((r:any)=>(!station || allowedStationNames?.has(String(r.station))) && (ids.has(Number(r.vehicle_id)) || plates.has(normalize(r.vehicle)))),
-    importReview: [{plate:"3-2003-55",reason:"وردت مرتين بوقود وحالة مختلفين (صفا 42 و78)"},{plate:"3-0257-55",reason:"مدرجة تحت الصيانة لكن حالتها داخل الخدمة (صف 87)"}] });
+    importReview: [] });
 }
 
 export async function POST(request: NextRequest) {
