@@ -65,55 +65,8 @@ const excelDateText = (value:string) => {
 
 export async function GET(request:NextRequest) {
   const access=await getAccess(request);if(!access.profile)return NextResponse.json({error:"يرجى تسجيل الدخول"},{status:401});
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO stations (code,name,governorate) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM stations WHERE code=?)",
-    ).bind("JAB", "محطة جباليا", "شمال غزة", "deleted_station_JAB", "JAB"),
-    env.DB.prepare(
-      "INSERT INTO stations (code,name,governorate) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM stations WHERE code=?)",
-    ).bind("GAZ", "محطة غزة", "غزة", "deleted_station_GAZ", "GAZ"),
-    env.DB.prepare(
-      "INSERT INTO stations (code,name,governorate) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM stations WHERE code=?)",
-    ).bind("DEI", "محطة دير البلح", "الوسطى", "deleted_station_DEI", "DEI"),
-    env.DB.prepare(
-      "INSERT INTO stations (code,name,governorate) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM stations WHERE code=?)",
-    ).bind("KHA", "محطة خانيونس", "خانيونس", "deleted_station_KHA", "KHA"),
-    env.DB.prepare(
-      "INSERT INTO stations (code,name,governorate) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM stations WHERE code=?)",
-    ).bind("RAF", "محطة رفح", "رفح", "deleted_station_RAF", "RAF"),
-  ]);
-  const referenceDefaults = [
-    ["hospital_public_shifa","مجمع الشفاء الطبي","مجمع الشفاء الطبي","hospital_public"],
-    ["hospital_public_aqsa","مستشفى شهداء الأقصى","مستشفى شهداء الأقصى","hospital_public"],
-    ["hospital_public_nasser","مستشفى ناصر الطبي","مستشفى ناصر الطبي","hospital_public"],
-    ["hospital_private_ahli","مستشفى الأهلي العربي","مستشفى الأهلي العربي","hospital_private"],
-    ["hospital_private_awda","مستشفى العودة","مستشفى العودة","hospital_private"],
-    ["hospital_field_jordan","المستشفى الميداني الأردني","المستشفى الميداني الأردني","hospital_field"],
-    ["hospital_field_emirates","المستشفى الميداني الإماراتي","المستشفى الميداني الإماراتي","hospital_field"],
-    ["complaint_breathing","ضيق في التنفس","ضيق في التنفس","chief_complaint"],
-    ["complaint_chest","ألم في الصدر","ألم في الصدر","chief_complaint"],
-    ["complaint_bleeding","نزيف","نزيف","chief_complaint"],
-    ["complaint_trauma","إصابة / رضوض","إصابة / رضوض","chief_complaint"],
-    ["complaint_unconscious","فقدان الوعي","فقدان الوعي","chief_complaint"],
-    ["complaint_labor","آلام ولادة","آلام ولادة","chief_complaint"],
-  ];
-  await env.DB.batch(referenceDefaults.map(([key,value,label,category])=>env.DB.prepare("INSERT INTO system_settings (key,value,label,category,updated_by) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key=?) ON CONFLICT(key) DO NOTHING").bind(key,value,label,category,"system",`deleted__${key}`)));
-  // Employee imports are explicit administrator actions. Never recreate deleted
-  // employees while merely loading the settings screen.
-  await env.DB.prepare("INSERT INTO centers (name,governorate) SELECT DISTINCT s.governorate,s.governorate FROM stations s WHERE s.governorate IS NOT NULL AND trim(s.governorate)<>'' AND NOT EXISTS (SELECT 1 FROM system_settings d WHERE d.key='deleted_center_'||s.governorate) ON CONFLICT(name) DO NOTHING").run();
-  await env.DB.prepare("UPDATE stations SET center_id=(SELECT id FROM centers WHERE centers.name=stations.governorate LIMIT 1) WHERE center_id IS NULL").run();
-  const centerRows = await env.DB.prepare("SELECT id,name FROM centers").all();
-  const centerByName = new Map((centerRows.results as any[]).map((c:any)=>[employeeNameKey(c.name),Number(c.id)]));
-  const staffToLink = await env.DB.prepare("SELECT id,detail,center_id FROM staff").all();
-  for (const person of staffToLink.results as any[]) {
-    let detail:any={}; try { detail=JSON.parse(person.detail||"{}"); } catch {}
-    const translated = centerArabic[employeeNameKey(detail.station)] || String(detail.station||"").trim();
-    const centerId = centerByName.get(employeeNameKey(translated));
-    if (translated && (detail.station!==translated || (!person.center_id && centerId))) {
-      detail.station=translated;
-      await env.DB.prepare("UPDATE staff SET detail=?,center_id=COALESCE(center_id,?) WHERE id=?").bind(JSON.stringify(detail),centerId||null,person.id).run();
-    }
-  }
+  // Display endpoints are read-only. Initial files and defaults may only be
+  // imported through an explicit administrator action, never while viewing data.
   const [centers, stations, vehicles, staff, settings] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM centers ORDER BY name"),
     env.DB.prepare("SELECT s.*,c.name center_name FROM stations s LEFT JOIN centers c ON c.id=s.center_id ORDER BY s.name"),
