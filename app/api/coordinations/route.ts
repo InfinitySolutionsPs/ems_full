@@ -1,21 +1,9 @@
 import { env } from "@/lib/server-env";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess,hasPermission } from "@/lib/access";
-import { coordinationSeed } from "@/lib/coordination-seed";
-
-const insertSql = `INSERT OR IGNORE INTO coordinations
-(source_key,sequence_number,coordination_date,coordinating_agency,vehicle_count,coordination_type,result_description,ambulance_patients,ambulance_companions,bus_patients,coordination_status,participating_vehicles,notes_patients,notes_companions,notes_total,created_by)
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'excel-import')`;
-
-async function ensureHistoricalData() {
-  await env.DB.batch(
-    coordinationSeed.map((row) => env.DB.prepare(insertSql).bind(...row)),
-  );
-}
 
 export async function GET(request: NextRequest) {
   const access=await getAccess(request);if(!hasPermission(access.profile,"coordination.view"))return NextResponse.json({error:"لا توجد صلاحية لعرض التنسيقات"},{status:403});
-  await ensureHistoricalData();
   const from = request.nextUrl.searchParams.get("from") || "1900-01-01";
   const to = request.nextUrl.searchParams.get("to") || "2999-12-31";
   const agency = request.nextUrl.searchParams.get("agency") || "all";
