@@ -13,6 +13,7 @@ export const coordinationFields = [
   ["address", "address"],
   ["coordinates", "coordinates"],
   ["coordinationType", "coordination_type"],
+  // Retain the archived description in storage when an existing record is edited.
   ["resultDescription", "result_description"],
   ["ambulancePatients", "ambulance_patients"],
   ["ambulanceCompanions", "ambulance_companions"],
@@ -117,7 +118,7 @@ export const coordinationColumns = [
   ["التاريخ", "coordination_date"], ["طلب التنسيق", "request_description"],
   ["جهة التنسيق", "coordinating_agency"], ["الوجهة", "destination"],
   ["العنوان", "address"], ["إحداثيات إن وجدت", "coordinates"],
-  ["طبيعة التنسيق", "coordination_type"], ["نتيجة التنسيق", "result_description"],
+  ["طبيعة التنسيق", "coordination_type"],
   ["عدد المرضى", "ambulance_patients"], ["عدد المرافقين", "ambulance_companions"],
   ["عدد المرضى المنقولين بالحافلة", "bus_patients"],
   ["نجح", "success"], ["فشل", "failure"], ["سبب فشل التنسيق", "failure_reason"],

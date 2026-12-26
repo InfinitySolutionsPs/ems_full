@@ -3954,7 +3954,6 @@ function ReportsV2({
       "coordinating_agency",
       "vehicle_count",
       "coordination_type",
-      "result_description",
       "ambulance_patients",
       "ambulance_companions",
       "bus_patients",
@@ -4056,7 +4055,7 @@ function ReportsV2({
     {
       id: "coordination",
       t: "عمليات التنسيق",
-      d: "الجهة ونوع التنسيق والمرضى والمرافقون والنتيجة",
+      d: "الجهة ونوع التنسيق والمرضى والمرافقون وحالة التنسيق",
       i: Route,
     },
   ] as const;
@@ -4559,7 +4558,7 @@ function ReportContent({
           <PanelTitle
             icon={Route}
             title="تفاصيل عمليات التنسيق"
-            subtitle="الجهة ونوع التنسيق والمرضى والمرافقون والنتيجة"
+            subtitle="الجهة ونوع التنسيق والمرضى والمرافقون وحالة التنسيق"
           />
           <div className="table-wrap">
             <table>
@@ -4571,7 +4570,7 @@ function ReportContent({
                   <th>المركبات</th>
                   <th>المرضى</th>
                   <th>المرافقون</th>
-                  <th>النتيجة</th>
+                  <th>حالة التنسيق</th>
                 </tr>
               </thead>
               <tbody>
@@ -4585,7 +4584,7 @@ function ReportContent({
                     <td>{x.vehicle_count}</td>
                     <td>{x.ambulance_patients}</td>
                     <td>{x.ambulance_companions}</td>
-                    <td>{x.result_description || x.coordination_status}</td>
+                    <td>{x.coordination_status || "—"}</td>
                   </tr>
                 ))}
               </tbody>

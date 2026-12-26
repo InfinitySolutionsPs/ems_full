@@ -2988,6 +2988,7 @@ tbody tr:hover {
 }
 .manual-coordination-fields textarea { min-height: 72px; height: auto; resize: vertical; padding-block: 8px; }
 .manual-coordination-fields .coordination-wide-field { grid-column: span 2; }
+.manual-coordination-fields .coordination-full-field { grid-column: 1 / -1; }
 .manual-coordination-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .coordination-page .manual-coordination-filter > div:last-child { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; gap: 12px; }
 .coordination-page .manual-coordination-filter .panel-title { padding: 0 0 16px; }
