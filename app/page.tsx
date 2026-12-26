@@ -64,6 +64,8 @@ import {
 } from "recharts";
 import { toast, Toaster } from "sonner";
 import MaintenanceView from "./maintenance-view";
+import ManualCoordinationView from "./manual-coordination-view";
+import { Tabs as CoordinationTabs } from "radix-ui";
 
 type View =
   | "dashboard"
@@ -703,7 +705,7 @@ export default function HomePage() {
           <SettingsView2 data={settingsData} reload={loadAux} />
         )}
         {view === "capacity" && <OperationalCapacity data={settingsData} />}
-        {view === "coordination" && <CoordinationView />}
+        {view === "coordination" && <CoordinationView canManage={can("coordination.manage")} />}
         {view === "training" && <TrainingView staff={settingsData.staff || []} />}
         {view === "fleet" && <><FleetView staff={settingsData.staff} centersData={settingsData.centers} onImported={loadAux} onOpenIncident={incidentId=>setRequestedIncidentId(incidentId)} /><Records incidents={incidents} loading={loading} onRefresh={()=>{refresh();loadAux();window.dispatchEvent(new Event("ems:fleet-refresh"))}} filters={filters} setFilters={setFilters} centers={settingsData.centers} stationsData={settingsData.stations} vehicles={settingsData.vehicles} isAdmin={currentRole==="admin"} currentUser={currentUser} canEdit={can("incidents.edit")} canEditApproved={can("incidents.edit_approved")} initialIncidentId={requestedIncidentId} onInitialIncidentHandled={()=>setRequestedIncidentId(null)} modalOnly /></>}
         {view === "maintenance" && <MaintenanceView onVehiclesChanged={loadAux} prefill={maintenancePrefill} />}
@@ -3172,7 +3174,28 @@ function OperationalCapacity({ data }: { data: any }) {
   );
 }
 
-function CoordinationView() {
+function CoordinationView({ canManage }: { canManage: boolean }) {
+  const [tab, setTab] = useState("incidents");
+  const [manualVisited, setManualVisited] = useState(false);
+  return (
+    <div className="page-stack coordination-page">
+      <section className="form-hero">
+        <div className="round-icon large"><Route /></div>
+        <div><h2>التنسيقات</h2><p>متابعة بلاغات التنسيق وإدارة سجل التنسيقات المستقلة</p></div>
+      </section>
+      <CoordinationTabs.Root dir="rtl" value={tab} onValueChange={value => { setTab(value); if(value === "manual") setManualVisited(true); }}>
+        <CoordinationTabs.List className="coordination-tabs" aria-label="أقسام التنسيقات">
+          <CoordinationTabs.Trigger value="incidents"><ClipboardList /> تنسيقات البلاغات</CoordinationTabs.Trigger>
+          <CoordinationTabs.Trigger value="manual"><Route /> التنسيقات المستقلة</CoordinationTabs.Trigger>
+        </CoordinationTabs.List>
+        <CoordinationTabs.Content forceMount value="incidents" className="coordination-tab-content"><IncidentCoordinationView /></CoordinationTabs.Content>
+        <CoordinationTabs.Content forceMount value="manual" className="coordination-tab-content">{manualVisited && <ManualCoordinationView canManage={canManage} />}</CoordinationTabs.Content>
+      </CoordinationTabs.Root>
+    </div>
+  );
+}
+
+function IncidentCoordinationView() {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [agency, setAgency] = useState("all");
@@ -3192,6 +3215,7 @@ function CoordinationView() {
       setRecords(result.incidents || []);
       setPage(1);
     } catch {
+      setRecords([]);
       toast.error("تعذر تحميل بلاغات التنسيق");
     } finally {
       setLoading(false);
@@ -3201,8 +3225,8 @@ function CoordinationView() {
   useEffect(() => { load(); }, [load]);
 
   const filtered = useMemo(() => records.filter((x: any) => {
-    const matchesAgency = agency === "all" || String(x.coordinationAgency || "") === agency;
-    const matchesType = coordinationType === "all" || String(x.coordinationType || "") === coordinationType;
+    const matchesAgency = agency === "all" || String(x.coordination_agency ?? x.coordinationAgency ?? "") === agency;
+    const matchesType = coordinationType === "all" || String(x.coordination_type ?? x.coordinationType ?? "") === coordinationType;
     const matchesApproval = approvalStatus === "all" || String(x.approval_status || "") === approvalStatus;
     return matchesAgency && matchesType && matchesApproval;
   }), [records, agency, coordinationType, approvalStatus]);
@@ -3211,14 +3235,10 @@ function CoordinationView() {
   const pageNumbers = Array.from({length: totalPages}, (_, i) => i + 1);
   const agencyLabel: Record<string,string> = { WHO:"WHO", OCHA:"OCHA", red_cross:"الصليب الأحمر", other:"أخرى" };
   const typeLabel: Record<string,string> = { yellow_line:"تنسيق الخط الأصفر", evacuation:"تنسيق إجلاء", returnees:"تنسيق عائدين" };
-  const totalPatients = filtered.reduce((sum, x) => sum + Number(x.beneficiary_count || x.ambulance_patients || 0), 0);
+  const totalPatients = filtered.reduce((sum, x) => sum + Number(x.beneficiary_count ?? x.ambulance_patients ?? (String(x.beneficiary_name || "").trim() ? 1 : 0)), 0);
   const totalVehicles = filtered.filter((x) => x.vehicle || x.vehicle_id).length;
   return (
-    <div className="page-stack coordination-page">
-      <section className="form-hero">
-        <div className="round-icon large"><Route /></div>
-        <div><h2>التنسيقات</h2><p>بلاغات التنسيق المسجلة بالنظام فقط</p></div>
-      </section>
+    <div className="page-stack">
       <section className="panel coordination-filter">
         <PanelTitle icon={Filter} title="فلاتر بلاغات التنسيق" subtitle="حدد الفترة والجهة والنوع وحالة البلاغ" />
         <div>
@@ -3239,7 +3259,7 @@ function CoordinationView() {
         <PanelTitle icon={ClipboardList} title="بلاغات التنسيق" subtitle={`عرض ${filtered.length ? (page - 1) * pageSize + 1 : 0}-${Math.min(page * pageSize, filtered.length)} من ${filtered.length}`} />
         <div className="table-wrap">
           <table><thead><tr><th>كود البلاغ</th><th>التاريخ والوقت</th><th>جهة التنسيق</th><th>نوع التنسيق</th><th>المستفيد</th><th>المركز</th><th>حالة البلاغ</th></tr></thead>
-            <tbody>{loading ? <tr><td colSpan={7}><div className="empty-state">جارٍ التحميل…</div></td></tr> : visible.map((x: any) => <tr key={x.id}><td><b>{x.incident_code || x.incident_number || "—"}</b></td><td><span className="latin-datetime">{x.call_date} {x.call_time || ""}</span></td><td>{agencyLabel[String(x.coordinationAgency)] || x.coordinationAgency || "—"}</td><td>{typeLabel[String(x.coordinationType)] || x.coordinationType || "—"}</td><td>{x.beneficiary_name || "دون مستفيد"}</td><td>{x.center_name || x.station || "—"}</td><td><span className={`approval-status-badge ${x.approval_status === "draft" ? "draft" : "approved"}`}>{x.approval_status === "draft" ? "مسودة" : "معتمد"}</span></td></tr>)}{!loading && !visible.length && <tr><td colSpan={7}><Empty /></td></tr>}</tbody>
+            <tbody>{loading ? <tr><td colSpan={7}><div className="empty-state">جارٍ التحميل…</div></td></tr> : visible.map((x: any) => <tr key={x.id}><td><b>{x.incident_code || x.incident_number || "—"}</b></td><td><span className="latin-datetime">{x.call_date} {x.call_time || ""}</span></td><td>{agencyLabel[String(x.coordination_agency ?? x.coordinationAgency)] || x.coordination_agency || x.coordinationAgency || "—"}</td><td>{typeLabel[String(x.coordination_type ?? x.coordinationType)] || x.coordination_type || x.coordinationType || "—"}</td><td>{x.beneficiary_name || "دون مستفيد"}</td><td>{x.center_name || x.station || "—"}</td><td><span className={`approval-status-badge ${x.approval_status === "draft" ? "draft" : "approved"}`}>{x.approval_status === "draft" ? "مسودة" : "معتمد"}</span></td></tr>)}{!loading && !visible.length && <tr><td colSpan={7}><Empty /></td></tr>}</tbody>
           </table>
         </div>
         <div className="pagination">
