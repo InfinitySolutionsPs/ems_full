@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Ambulance, CheckCircle2, ClipboardList, Download, Filter, Pencil, PlusCircle, RefreshCw, Route, Save, UsersRound, X, XCircle } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Ambulance, CheckCircle2, ChevronDown, ClipboardList, Download, Filter, Pencil, PlusCircle, RefreshCw, Route, Save, UsersRound, X, XCircle } from "lucide-react";
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { toast } from "sonner";
 import {
   coordinationAgencies, coordinationCell, coordinationColumns, coordinationCsv,
@@ -16,6 +17,40 @@ const localToday = () => {
 };
 const blankFilters = { from: "", to: "", agency: "all", nature: "all", status: "all", search: "" };
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar"));
+
+// A styled, accessible replacement for the browser's native datalist.
+// Free text remains valid so new coordination agencies, destinations and natures
+// can still be recorded without losing options that already exist in the archive.
+function CoordinationChoice({ label, placeholder, value, options, onChange, required = false, disabled = false }: {
+  label: string; placeholder: string; value: string; options: string[];
+  onChange: (value: string) => void; required?: boolean; disabled?: boolean;
+}) {
+  const id = useId();
+  return <div className="manual-coordination-choice">
+    <label htmlFor={id}><span>{label}{required && <em> *</em>}</span></label>
+    <Autocomplete.Root
+      id={id} name={id} items={options} value={value} onValueChange={onChange}
+      required={required} disabled={disabled} openOnInputClick locale="ar"
+      filter={(option, query) => !query.trim() || options.includes(query) || option.toLocaleLowerCase("ar").includes(query.trim().toLocaleLowerCase("ar"))}>
+      <Autocomplete.InputGroup className="manual-coordination-choice-control">
+        <Autocomplete.Input id={id} placeholder={placeholder} autoComplete="off" />
+        <Autocomplete.Trigger type="button" className="manual-coordination-choice-trigger" aria-label={`عرض خيارات ${label}`}>
+          <ChevronDown aria-hidden="true" />
+        </Autocomplete.Trigger>
+      </Autocomplete.InputGroup>
+      <Autocomplete.Portal>
+        <Autocomplete.Positioner className="manual-coordination-choice-positioner" side="bottom" sideOffset={6} align="start" collisionPadding={12}>
+          <Autocomplete.Popup className="manual-coordination-choice-popup" dir="rtl">
+            <Autocomplete.Empty className="manual-coordination-choice-empty">لا توجد خيارات مطابقة. يمكنك إدخال قيمة جديدة.</Autocomplete.Empty>
+            <Autocomplete.List className="manual-coordination-choice-list">
+              {(option: string) => <Autocomplete.Item key={option} value={option} className="manual-coordination-choice-option">{option}</Autocomplete.Item>}
+            </Autocomplete.List>
+          </Autocomplete.Popup>
+        </Autocomplete.Positioner>
+      </Autocomplete.Portal>
+    </Autocomplete.Root>
+  </div>;
+}
 
 export default function ManualCoordinationView({ canManage }: { canManage: boolean }) {
   const [records, setRecords] = useState<CoordinationRecord[]>([]);
@@ -114,12 +149,12 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const field = (key: keyof CoordinationDraft, label: string, options?: { required?: boolean; type?: string; list?: string; wide?: boolean }) => (
+  const field = (key: keyof CoordinationDraft, label: string, options?: { required?: boolean; type?: string; wide?: boolean }) => (
     <label className={options?.wide ? "coordination-wide-field" : undefined}>
       <span>{label}{options?.required && <em> *</em>}</span>
       <input type={options?.type || "text"} min={options?.type === "number" ? 0 : undefined}
         max={options?.type === "number" ? 2147483647 : undefined} step={options?.type === "number" ? 1 : undefined}
-        list={options?.list} required={options?.required} value={draft[key]} onChange={event => change(key, event.target.value)} />
+        required={options?.required} value={draft[key]} onChange={event => change(key, event.target.value)} />
     </label>
   );
   const textarea = (key: keyof CoordinationDraft, label: string) => (
@@ -139,18 +174,15 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
         <div className="manual-coordination-fields">
           {field("coordinationDate", "التاريخ", { required: true, type: "date" })}
           {field("requestDescription", "طلب التنسيق")}
-          {field("coordinatingAgency", "جهة التنسيق", { required: true, list: "manual-coordination-agencies" })}
-          {field("destination", "الوجهة", { list: "manual-coordination-destinations" })}
+          <CoordinationChoice label="جهة التنسيق" placeholder="اختر أو اكتب جهة التنسيق" value={draft.coordinatingAgency} options={agencies} onChange={value => change("coordinatingAgency", value)} required disabled={saving} />
+          <CoordinationChoice label="الوجهة" placeholder="اختر أو اكتب الوجهة" value={draft.destination} options={destinations} onChange={value => change("destination", value)} disabled={saving} />
           {field("address", "العنوان")}
           {field("coordinates", "إحداثيات إن وجدت")}
-          {field("coordinationType", "طبيعة التنسيق", { required: true, list: "manual-coordination-natures" })}
+          <CoordinationChoice label="طبيعة التنسيق" placeholder="اختر أو اكتب طبيعة التنسيق" value={draft.coordinationType} options={natures} onChange={value => change("coordinationType", value)} required disabled={saving} />
           <label><span>حالة التنسيق<em> *</em></span><select required value={draft.coordinationStatus} onChange={event => setDraft(previous => ({ ...previous, coordinationStatus: event.target.value, failureReason: event.target.value === "نجح" ? "" : previous.failureReason }))}><option value="">اختر الحالة</option>{coordinationStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
           {textarea("resultDescription", "نتيجة التنسيق")}
           {draft.coordinationStatus === "فشل" && textarea("failureReason", "سبب فشل التنسيق")}
         </div>
-        <datalist id="manual-coordination-agencies">{agencies.map(value => <option key={value} value={value} />)}</datalist>
-        <datalist id="manual-coordination-destinations">{destinations.map(value => <option key={value} value={value} />)}</datalist>
-        <datalist id="manual-coordination-natures">{natures.map(value => <option key={value} value={value} />)}</datalist>
         <h4>الأعداد والمركبات المشاركة</h4>
         <div className="manual-coordination-fields">
           {field("ambulancePatients", "عدد المرضى", { type: "number" })}
