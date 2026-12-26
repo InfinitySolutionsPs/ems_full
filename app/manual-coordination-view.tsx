@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { Ambulance, CheckCircle2, ChevronDown, ClipboardList, Download, Filter, Pencil, PlusCircle, RefreshCw, Route, Save, UsersRound, X, XCircle } from "lucide-react";
+import { Ambulance, CheckCircle2, ChevronDown, ClipboardList, Download, Filter, Pencil, PlusCircle, RefreshCw, Route, Save, Search, UsersRound, X, XCircle } from "lucide-react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Popover } from "radix-ui";
 import { toast } from "sonner";
 import {
   coordinationAgencies, coordinationCell, coordinationColumns, coordinationCsv,
   coordinationDestinations, coordinationNatures, coordinationStatuses, coordinationTotals,
-  emptyCoordination, recordToCoordinationDraft,
-  type CoordinationDraft, type CoordinationRecord,
+  emptyCoordination, recordToCoordinationDraft, parseParticipatingVehicles, serializeParticipatingVehicles,
+  toggleParticipatingVehicle, coordinationVehicleMatches,
+  type CoordinationDraft, type CoordinationRecord, type CoordinationVehicle,
 } from "@/lib/coordination-record";
 
 const localToday = () => {
@@ -52,8 +54,73 @@ function CoordinationChoice({ label, placeholder, value, options, onChange, requ
   </div>;
 }
 
+function ParticipatingVehicleChoice({ vehicles, value, onChange, disabled = false, loading = false }: {
+  vehicles: CoordinationVehicle[]; value: string; onChange: (selected: string[]) => void; disabled?: boolean; loading?: boolean;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const directory = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const vehicle of vehicles) {
+      const plate = String(vehicle.plate_number ?? "").trim();
+      if (plate) options.set(plate, vehicle.center_name || "");
+    }
+    return options;
+  }, [vehicles]);
+  const knownPlates = useMemo(() => Array.from(directory.keys()), [directory]);
+  const selected = useMemo(() => parseParticipatingVehicles(value, knownPlates), [value, knownPlates]);
+  // Keep previously saved numbers available for editing even if the vehicle
+  // has been removed from the current directory.
+  const options = useMemo(() => Array.from(new Set([...knownPlates, ...selected])).sort((a, b) => a.localeCompare(b, "ar", { numeric: true })), [knownPlates, selected]);
+  const visible = options.filter(plate => coordinationVehicleMatches(plate, directory.get(plate), search));
+  const selectedSet = new Set(selected);
+  const changeOpen = (next: boolean) => {
+    if (next && disabled) return;
+    setOpen(next);
+    if (!next) setSearch("");
+  };
+  return <div className="manual-coordination-choice coordination-wide-field">
+    <label htmlFor={id}>أرقام المركبات المشاركة</label>
+    <Popover.Root open={open && !disabled} onOpenChange={changeOpen}>
+      <Popover.Trigger id={id} type="button" disabled={disabled}
+        className="manual-coordination-vehicle-trigger" title={selected.length ? selected.join(", ") : undefined}>
+        <span className={selected.length ? "manual-coordination-selected-plates" : "manual-coordination-choice-placeholder"}>
+          {selected.length ? selected.join(", ") : "اختر المركبات المشاركة"}
+        </span>
+        {selected.length > 0 && <span className="manual-coordination-vehicle-count">{selected.length}</span>}
+        <ChevronDown aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content dir="rtl" align="start" sideOffset={6} collisionPadding={12}
+          aria-label="اختيار المركبات المشاركة" className="manual-coordination-vehicle-popup">
+          <div className="manual-coordination-vehicle-search">
+            <Search aria-hidden="true" />
+            <input type="search" aria-label="البحث عن مركبة" placeholder="ابحث برقم المركبة أو المركز…" value={search} onChange={event => setSearch(event.target.value)} autoComplete="off" />
+          </div>
+          <div className="manual-coordination-vehicle-list" role="group" aria-label="المركبات المتاحة للاختيار">
+            {visible.map(plate => <label key={plate} className={`manual-coordination-vehicle-option${selectedSet.has(plate) ? " selected" : ""}`}>
+              <input type="checkbox" checked={selectedSet.has(plate)} disabled={disabled || loading} onChange={() => onChange(toggleParticipatingVehicle(selected, plate))} />
+              <span className="manual-coordination-vehicle-option-copy">
+                <bdi dir="ltr">{plate}</bdi>
+                {directory.get(plate) ? <small>{directory.get(plate)}</small> : !directory.has(plate) ? <small>رقم محفوظ في سجل سابق</small> : null}
+              </span>
+            </label>)}
+            {!visible.length && <div className="manual-coordination-choice-empty">{loading ? "جارٍ تحميل المركبات…" : search.trim() ? "لا توجد مركبات مطابقة للبحث" : "لا توجد مركبات مسجلة في الدليل"}</div>}
+          </div>
+          <div className="manual-coordination-vehicle-footer">
+            <span role="status">{selected.length} مركبة محددة</span>
+            <Popover.Close type="button">تم</Popover.Close>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  </div>;
+}
+
 export default function ManualCoordinationView({ canManage }: { canManage: boolean }) {
   const [records, setRecords] = useState<CoordinationRecord[]>([]);
+  const [vehicles, setVehicles] = useState<CoordinationVehicle[]>([]);
   const [filters, setFilters] = useState(blankFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -73,6 +140,7 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "تعذر تحميل التنسيقات المستقلة");
       setRecords(payload.records || []);
+      setVehicles(payload.vehicles || []);
     } catch (error) {
       setRecords([]);
       setLoadError(error instanceof Error ? error.message : "تعذر تحميل التنسيقات المستقلة");
@@ -157,8 +225,8 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
         required={options?.required} value={draft[key]} onChange={event => change(key, event.target.value)} />
     </label>
   );
-  const textarea = (key: keyof CoordinationDraft, label: string) => (
-    <label className="coordination-wide-field"><span>{label}</span><textarea rows={2} value={draft[key]} onChange={event => change(key, event.target.value)} /></label>
+  const textarea = (key: keyof CoordinationDraft, label: string, options?: { disabled?: boolean; placeholder?: string }) => (
+    <label className="coordination-wide-field"><span>{label}</span><textarea rows={2} value={draft[key]} disabled={options?.disabled} placeholder={options?.placeholder} onChange={event => change(key, event.target.value)} /></label>
   );
 
   return <div className="page-stack manual-coordination-page">
@@ -181,7 +249,7 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
           <CoordinationChoice label="طبيعة التنسيق" placeholder="اختر أو اكتب طبيعة التنسيق" value={draft.coordinationType} options={natures} onChange={value => change("coordinationType", value)} required disabled={saving} />
           <label><span>حالة التنسيق<em> *</em></span><select required value={draft.coordinationStatus} onChange={event => setDraft(previous => ({ ...previous, coordinationStatus: event.target.value, failureReason: event.target.value === "نجح" ? "" : previous.failureReason }))}><option value="">اختر الحالة</option>{coordinationStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
           {textarea("resultDescription", "نتيجة التنسيق")}
-          {draft.coordinationStatus === "فشل" && textarea("failureReason", "سبب فشل التنسيق")}
+          {textarea("failureReason", "سبب الفشل", { disabled: draft.coordinationStatus !== "فشل", placeholder: draft.coordinationStatus === "فشل" ? "أدخل سبب الفشل" : "يُفعّل عند اختيار حالة فشل" })}
         </div>
         <h4>الأعداد والمركبات المشاركة</h4>
         <div className="manual-coordination-fields">
@@ -189,7 +257,8 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
           {field("ambulanceCompanions", "عدد المرافقين", { type: "number" })}
           {field("busPatients", "عدد المرضى المنقولين بالحافلة", { type: "number" })}
           {field("vehicleCount", "عدد السيارات", { type: "number" })}
-          {field("participatingVehicles", "أرقام المركبات المشاركة", { wide: true })}
+          <ParticipatingVehicleChoice vehicles={vehicles} value={draft.participatingVehicles} disabled={saving} loading={loading}
+            onChange={selected => setDraft(previous => ({ ...previous, participatingVehicles: serializeParticipatingVehicles(selected), vehicleCount: String(selected.length) }))} />
           {textarea("violation", "انتهاك إن وجد")}
           {textarea("notes", "ملاحظات")}
         </div>
