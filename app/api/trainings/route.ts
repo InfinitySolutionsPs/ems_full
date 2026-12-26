@@ -1,4 +1,5 @@
 import { env } from "@/lib/server-env";
+import { communityParticipantCounts } from "@/lib/training-participants";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess, hasPermission } from "@/lib/access";
 
@@ -26,10 +27,14 @@ export async function POST(request: NextRequest) {
   try { const value = typeof body.attendees === "string" ? JSON.parse(body.attendees) : body.attendees; if (Array.isArray(value)) attendees = value.map((row:any)=>({staffId:Number(row.staffId),attended:Boolean(row.attended)})).filter(row=>Number.isInteger(row.staffId)&&row.staffId>0); } catch { return NextResponse.json({ error: "بيانات المشاركين غير صالحة" }, { status: 400 }); }
   try { const value = typeof body.dailyAttendance === "string" ? JSON.parse(body.dailyAttendance) : body.dailyAttendance; if (Array.isArray(value)) dailyAttendance = value.map((row:any)=>({staffId:Number(row.staffId),day:Number(row.day),attended:Boolean(row.attended)})).filter(row=>Number.isInteger(row.staffId)&&row.staffId>0&&Number.isInteger(row.day)&&row.day>0); } catch { return NextResponse.json({ error: "بيانات الحضور اليومية غير صالحة" }, { status: 400 }); }
   if (type === "staff" && !attendees.length) return NextResponse.json({ error: "يرجى اختيار موظف واحد على الأقل لتدريب طاقم العمل" }, { status: 400 });
+  const counts = type === "community"
+    ? communityParticipantCounts(body.maleTraineeCount, body.femaleTraineeCount)
+    : { male: null, female: null, total: attendees.length };
+  if ("error" in counts) return NextResponse.json({ error: counts.error }, { status: 400 });
   const actor = access.profile?.full_name || access.profile?.username || access.email || "مستخدم النظام";
   const trainingDays = type === "staff" ? Math.max(1, Number(body.trainingDays || 0)) : Math.max(0, Number(body.trainingDays || 0));
-  const result = await env.DB.prepare(`INSERT INTO trainings (training_type,training_name,training_date,training_agency,funder,trainer_name,trainee_count,location,training_days,training_hours,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(type,name,date,body.trainingAgency||null,body.funder||null,body.trainerName||null,type === "staff" ? attendees.length : Math.max(0,Number(body.traineeCount||0)),body.location||null,trainingDays,Math.max(0,Number(body.trainingHours||0)),actor).run();
+  const result = await env.DB.prepare(`INSERT INTO trainings (training_type,training_name,training_date,training_agency,funder,trainer_name,trainee_count,male_trainee_count,female_trainee_count,location,training_days,training_hours,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(type,name,date,body.trainingAgency||null,body.funder||null,body.trainerName||null,counts.total,counts.male,counts.female,body.location||null,trainingDays,Math.max(0,Number(body.trainingHours||0)),actor).run();
   const trainingId = Number(result.meta.last_row_id);
   if (type === "staff") for (const attendee of attendees) await env.DB.prepare("INSERT INTO training_attendees (training_id,staff_id,attended) VALUES (?,?,?) ON CONFLICT (training_id,staff_id) DO UPDATE SET attended=EXCLUDED.attended").bind(trainingId,attendee.staffId,attendee.attended?1:0).run();
   if (type === "staff") for (const attendance of dailyAttendance.filter(row=>row.day<=trainingDays)) await env.DB.prepare("INSERT INTO training_attendance (training_id,staff_id,training_day,attended) VALUES (?,?,?,?) ON CONFLICT (training_id,staff_id,training_day) DO UPDATE SET attended=EXCLUDED.attended").bind(trainingId,attendance.staffId,attendance.day,attendance.attended?1:0).run();
@@ -59,11 +64,17 @@ export async function PATCH(request: NextRequest) {
   const name = String(body.trainingName || "").trim();
   const date = String(body.trainingDate || "").trim();
   if (!name || !date) return NextResponse.json({ error: "يرجى استكمال اسم التدريب والتاريخ" }, { status: 400 });
+  const existing = await env.DB.prepare("SELECT training_type,trainee_count,male_trainee_count,female_trainee_count FROM trainings WHERE id=?").bind(id).first<{ training_type: string; trainee_count: number; male_trainee_count: number | null; female_trainee_count: number | null }>();
+  if (!existing) return NextResponse.json({ error: "التدريب غير موجود" }, { status: 404 });
   const days = Math.max(0, Number(body.trainingDays || 0));
   const attendees = Array.isArray(body.attendees) ? body.attendees.map((row:any)=>({staffId:Number(row.staffId),attended:Boolean(row.attended)})).filter((row:any)=>Number.isInteger(row.staffId)&&row.staffId>0) : [];
   const daily = Array.isArray(body.dailyAttendance) ? body.dailyAttendance.map((row:any)=>({staffId:Number(row.staffId),day:Number(row.day),attended:Boolean(row.attended)})).filter((row:any)=>Number.isInteger(row.staffId)&&row.staffId>0&&Number.isInteger(row.day)&&row.day>0&&row.day<=days) : [];
-  await env.DB.prepare("UPDATE trainings SET training_name=?,training_date=?,training_agency=?,funder=?,trainer_name=?,trainee_count=?,location=?,training_days=?,training_hours=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,date,body.trainingAgency||null,body.funder||null,body.trainerName||null,body.trainingType==="staff"?attendees.length:Math.max(0,Number(body.traineeCount||0)),body.location||null,days,Math.max(0,Number(body.trainingHours||0)),id).run();
-  if (body.trainingType === "staff") {
+  const counts = existing.training_type === "community"
+    ? communityParticipantCounts(body.maleTraineeCount, body.femaleTraineeCount, existing)
+    : { male: null, female: null, total: attendees.length };
+  if ("error" in counts) return NextResponse.json({ error: counts.error }, { status: 400 });
+  await env.DB.prepare("UPDATE trainings SET training_name=?,training_date=?,training_agency=?,funder=?,trainer_name=?,trainee_count=?,male_trainee_count=?,female_trainee_count=?,location=?,training_days=?,training_hours=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,date,body.trainingAgency||null,body.funder||null,body.trainerName||null,counts.total,counts.male,counts.female,body.location||null,days,Math.max(0,Number(body.trainingHours||0)),id).run();
+  if (existing.training_type === "staff") {
     // Rebuild the participant and daily attendance rows so additions, removals,
     // and changed attendance values from the edit window are all persisted.
     await env.DB.prepare("DELETE FROM training_attendance WHERE training_id=?").bind(id).run();
