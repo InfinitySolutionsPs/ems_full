@@ -31,7 +31,12 @@ export async function GET(request: NextRequest) {
       `SELECT coordination_date name,COUNT(*) value FROM coordinations WHERE ${where} GROUP BY coordination_date ORDER BY coordination_date`,
     ).bind(...args),
   ];
-  const [records, summary, agencies, types, timeline] =
+  // The entry form needs the full vehicle directory, including vehicles that
+  // may have participated in older records and are no longer in active service.
+  if (hasPermission(access.profile, "coordination.manage")) {
+    statements.push(env.DB.prepare("SELECT v.plate_number,c.name center_name FROM vehicles v LEFT JOIN centers c ON c.id=v.center_id ORDER BY v.plate_number"));
+  }
+  const [records, summary, agencies, types, timeline, vehicles] =
     await env.DB.batch(statements);
   return NextResponse.json({
     records: records.results,
@@ -39,6 +44,7 @@ export async function GET(request: NextRequest) {
     agencies: agencies.results,
     types: types.results,
     timeline: timeline.results,
+    vehicles: vehicles?.results || [],
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

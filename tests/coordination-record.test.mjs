@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   coordinationFields, coordinationColumns, coordinationCell, coordinationCsv,
   coordinationTotals, emptyCoordination, parseCoordination, recordToCoordinationDraft,
+  parseParticipatingVehicles, serializeParticipatingVehicles, toggleParticipatingVehicle, coordinationVehicleMatches,
 } from "../lib/coordination-record.ts";
 
 const valid = {
@@ -75,4 +76,37 @@ test("migration is additive; old records survive and all template fields can be 
   assert.equal(db.prepare("SELECT failure_reason FROM coordinations WHERE id=2").get().failure_reason, "تعذر التنفيذ");
   assert.equal(db.prepare("SELECT COUNT(*) count FROM coordinations").get().count, 2);
   db.close();
+});
+
+test("legacy vehicle numbers remain selectable without splitting full plate numbers", () => {
+  const directory = ["12-3456-7", "0001", "221"];
+  assert.deepEqual(parseParticipatingVehicles("260.261.219.2005.2004.220-221", directory), ["260", "261", "219", "2005", "2004", "220", "221"]);
+  assert.deepEqual(parseParticipatingVehicles("12-3456-7، 0001, 221, 221", directory), ["12-3456-7", "0001", "221"]);
+  assert.deepEqual(parseParticipatingVehicles("98-7654-3, old vehicle", directory), ["98-7654-3", "old vehicle"]);
+  assert.deepEqual(parseParticipatingVehicles("", directory), []);
+  const oldRecord = { id: 7, participating_vehicles: "260.261.219", vehicle_count: 7 };
+  assert.equal(recordToCoordinationDraft(oldRecord).participatingVehicles, "260.261.219");
+  assert.equal(recordToCoordinationDraft(oldRecord).vehicleCount, "7");
+});
+
+test("selecting and deselecting vehicles preserves leading zeroes and historical numbers", () => {
+  const original = ["0001", "260"];
+  const added = toggleParticipatingVehicle(original, "12-3456-7");
+  assert.deepEqual(added, ["0001", "260", "12-3456-7"]);
+  assert.deepEqual(original, ["0001", "260"]);
+  const saved = serializeParticipatingVehicles(added);
+  assert.equal(saved, "0001, 260, 12-3456-7");
+  assert.deepEqual(parseParticipatingVehicles(saved, ["0001", "12-3456-7"]), added);
+  const removed = toggleParticipatingVehicle(added, "260");
+  assert.deepEqual(removed, ["0001", "12-3456-7"]);
+  assert.equal(serializeParticipatingVehicles(["0001", "0001", " "]), "0001");
+  assert.equal(serializeParticipatingVehicles([]), "");
+});
+
+test("vehicle search accepts Arabic digits, partial plate numbers and center names", () => {
+  assert.equal(coordinationVehicleMatches("12-3456-7", "مركز غزة", "٣٤٥٦"), true);
+  assert.equal(coordinationVehicleMatches("12-3456-7", "مركز غزة", "1234567"), true);
+  assert.equal(coordinationVehicleMatches("12-3456-7", "مركز غزة", "غزة"), true);
+  assert.equal(coordinationVehicleMatches("12-3456-7", "مركز غزة", "888"), false);
+  assert.equal(coordinationVehicleMatches("0001", null, "۰۰۰۱"), true);
 });

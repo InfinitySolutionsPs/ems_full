@@ -3069,3 +3069,66 @@ tbody tr:hover {
 .manual-coordination-choice-option:hover { background: var(--red-soft); color: var(--red-dark); }
 .manual-coordination-choice-empty:not(:empty) { padding: 10px 11px; color: var(--muted); line-height: 1.7; }
 .manual-coordination-choice-empty:empty { display: none; }
+
+/* Coordination: visible failure-reason block and searchable vehicle multi-select. */
+.manual-coordination-fields textarea:disabled {
+  background: #f7f8fa; color: #7b8491; cursor: not-allowed;
+}
+.manual-coordination-vehicle-trigger {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; height: 44px;
+  padding: 0 11px; border: 1px solid #dfe3e9; border-radius: 11px; background: #fff;
+  color: #303847; font: inherit; text-align: start; direction: rtl;
+  transition: border-color .15s, box-shadow .15s;
+}
+.manual-coordination-vehicle-trigger[aria-expanded="true"],
+.manual-coordination-vehicle-trigger:focus-visible {
+  outline: none; border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft);
+}
+.manual-coordination-vehicle-trigger:disabled { opacity: .65; cursor: not-allowed; }
+.manual-coordination-vehicle-trigger > span:first-child {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.manual-coordination-choice-placeholder { color: #8a93a0; font-weight: 500; }
+.manual-coordination-selected-plates { direction: ltr; text-align: right; unicode-bidi: isolate; }
+.manual-coordination-vehicle-count {
+  flex: 0 0 auto; padding: 2px 8px; border-radius: 9px; color: var(--red-dark); background: var(--red-soft);
+  font-size: 11px; line-height: 1.5;
+}
+.manual-coordination-vehicle-trigger > svg { width: 17px; height: 17px; flex-shrink: 0; color: #596273; transition: transform .15s; }
+.manual-coordination-vehicle-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); color: var(--red); }
+.manual-coordination-vehicle-popup {
+  z-index: 80; display: flex; flex-direction: column; width: var(--radix-popover-trigger-width);
+  max-width: var(--radix-popover-content-available-width); max-height: min(340px, var(--radix-popover-content-available-height));
+  min-height: 0; padding: 7px; gap: 5px; border: 1px solid #dfe3e9; border-radius: 11px;
+  background: #fff; color: #303847; box-shadow: 0 8px 24px rgba(32,36,43,.14);
+  text-align: right; direction: rtl; font-size: 13px; outline: none;
+}
+.manual-coordination-vehicle-search {
+  display: flex; align-items: center; flex: 0 0 auto; gap: 8px; min-width: 0;
+  height: 40px; padding: 0 10px; border: 1px solid #dfe3e9; border-radius: 8px;
+}
+.manual-coordination-vehicle-search:focus-within { border-color: var(--red); box-shadow: 0 0 0 2px var(--red-soft); }
+.manual-coordination-vehicle-search > svg { width: 16px; height: 16px; flex: 0 0 16px; color: #7b8491; }
+.manual-coordination-vehicle-search > input {
+  flex: 1; width: 0; min-width: 0; height: 100%; border: 0; outline: none; background: transparent;
+  color: #303847; padding: 0; font: inherit;
+}
+.manual-coordination-vehicle-list { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.manual-coordination-vehicle-option {
+  display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 42px;
+  padding: 8px 10px; margin-block: 2px; border: 1px solid transparent; border-radius: 8px;
+  cursor: pointer; direction: rtl;
+}
+.manual-coordination-vehicle-option:hover { background: #f6f7f9; }
+.manual-coordination-vehicle-option.selected { background: var(--red-soft); border-color: #f4d4d9; color: var(--red-dark); }
+.manual-coordination-vehicle-option > input[type="checkbox"] {
+  appearance: auto; flex: 0 0 17px; width: 17px; height: 17px; margin: 0; accent-color: var(--red); cursor: pointer;
+}
+.manual-coordination-vehicle-option-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.manual-coordination-vehicle-option-copy bdi { display: block; text-align: right; overflow-wrap: anywhere; font-weight: 800; }
+.manual-coordination-vehicle-option-copy small { color: #7b8491; font-size: 11px; overflow-wrap: anywhere; }
+.manual-coordination-vehicle-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto;
+  padding: 7px 5px 1px; border-top: 1px solid #e9e9ec; color: #596273; font-size: 12px; font-weight: 800;
+}
+.manual-coordination-vehicle-footer button { padding: 5px 19px; border: 0; border-radius: 7px; background: var(--red); color: #fff; font: inherit; }

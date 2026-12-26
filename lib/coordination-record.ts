@@ -28,6 +28,51 @@ type Field = typeof coordinationFields[number][0];
 export type CoordinationDraft = Record<Field, string>;
 export type CoordinationRecord = { id: number } & Partial<Record<typeof coordinationFields[number][1], string | number | null>>;
 
+export type CoordinationVehicle = {
+  plate_number: string | number;
+  center_name?: string | null;
+};
+
+// Old archives use commas, dots, spaces or hyphens between short vehicle
+// numbers. Real fleet plate numbers can themselves contain hyphens.
+export function parseParticipatingVehicles(value: string, knownPlates: readonly string[] = []): string[] {
+  const known = new Set(knownPlates.map(plate => plate.trim()));
+  const source = value.trim();
+  if (!source) return [];
+  if (known.has(source)) return [source];
+  const parts = source.split(/[,،;؛|\n]+/).flatMap(segment => {
+    const part = segment.trim();
+    if (!part || known.has(part)) return part ? [part] : [];
+    // Keep full-format plates, even if they no longer exist in the directory.
+    if (/^\d{1,2}-\d{4}-\d{1,2}$/.test(part)) return [part];
+    if (/^\d+(?:[\s.\/-]+\d+)+$/.test(part)) {
+      // Dot-separated and hyphen-separated short numbers are from the old archive.
+      const tokens = part.split(/[.\/\s]+/);
+      return tokens.flatMap(token => known.has(token) || /^\d{1,2}-\d{4}-\d{1,2}$/.test(token) ? [token] : token.split("-"));
+    }
+    // Preserve unrecognized historical text instead of silently dropping it.
+    return [part];
+  });
+  return Array.from(new Set(parts.filter(Boolean)));
+}
+
+export function serializeParticipatingVehicles(plates: readonly string[]): string {
+  return Array.from(new Set(plates.map(plate => plate.trim()).filter(Boolean))).join(", ");
+}
+
+export function toggleParticipatingVehicle(selected: readonly string[], plate: string): string[] {
+  return selected.includes(plate) ? selected.filter(item => item !== plate) : [...selected, plate];
+}
+
+export function coordinationVehicleMatches(plate: string, center: string | null | undefined, query: string): boolean {
+  const normalize = (text: string) => text.toLowerCase().replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  const term = normalize(query.trim());
+  if (!term) return true;
+  const normalizedPlate = normalize(plate);
+  return normalizedPlate.includes(term) || normalizedPlate.replace(/[\s-]/g, "").includes(term.replace(/[\s-]/g, "")) ||
+    normalize(center || "").includes(term);
+}
+
 export const coordinationNumberFields = ["ambulancePatients", "ambulanceCompanions", "busPatients", "vehicleCount"] as const;
 const numberFields = new Set<string>(coordinationNumberFields);
 
