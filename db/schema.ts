@@ -158,6 +158,8 @@ export const trainings = sqliteTable("trainings", {
   funder: text("funder"),
   trainerName: text("trainer_name"),
   traineeCount: integer("trainee_count").notNull().default(0),
+  maleTraineeCount: integer("male_trainee_count"),
+  femaleTraineeCount: integer("female_trainee_count"),
   location: text("location"),
   trainingDays: integer("training_days").notNull().default(0),
   trainingHours: integer("training_hours").notNull().default(0),

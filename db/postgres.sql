@@ -101,6 +101,9 @@ ALTER TABLE coordinations ADD COLUMN IF NOT EXISTS coordinates TEXT;
 ALTER TABLE coordinations ADD COLUMN IF NOT EXISTS failure_reason TEXT;
 ALTER TABLE coordinations ADD COLUMN IF NOT EXISTS violation TEXT;
 CREATE TABLE IF NOT EXISTS trainings (id BIGSERIAL PRIMARY KEY, training_type TEXT NOT NULL, training_name TEXT NOT NULL, training_date TEXT NOT NULL, training_agency TEXT, funder TEXT, trainer_name TEXT, trainee_count INTEGER NOT NULL DEFAULT 0, location TEXT, training_days INTEGER NOT NULL DEFAULT 0, training_hours INTEGER NOT NULL DEFAULT 0, created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
+-- Nullable counts distinguish historic total-only trainings from a recorded zero.
+ALTER TABLE trainings ADD COLUMN IF NOT EXISTS male_trainee_count INTEGER;
+ALTER TABLE trainings ADD COLUMN IF NOT EXISTS female_trainee_count INTEGER;
 CREATE TABLE IF NOT EXISTS training_attendees (id BIGSERIAL PRIMARY KEY, training_id BIGINT NOT NULL REFERENCES trainings(id) ON DELETE CASCADE, staff_id BIGINT NOT NULL REFERENCES staff(id), attended INTEGER NOT NULL DEFAULT 0, UNIQUE(training_id, staff_id));
 CREATE INDEX IF NOT EXISTS idx_trainings_date ON trainings(training_date DESC);
 CREATE INDEX IF NOT EXISTS idx_training_attendees_training ON training_attendees(training_id);
