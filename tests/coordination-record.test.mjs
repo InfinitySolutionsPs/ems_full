@@ -17,8 +17,11 @@ const valid = {
   participatingVehicles: "260.261.219", violation: "", notes: "ملاحظة",
 };
 
-test("the Excel template has eighteen display columns and seventeen stored fields", () => {
-  assert.equal(coordinationColumns.length, 18);
+test("the coordination register has seventeen display columns and preserves seventeen stored fields", () => {
+  assert.equal(coordinationColumns.length, 17);
+  assert.equal(coordinationColumns.some(([, key]) => key === "result_description"), false);
+  assert.equal(coordinationColumns.findIndex(([, key]) => key === "success"), 10);
+  assert.equal(coordinationColumns.findIndex(([, key]) => key === "failure"), 11);
   assert.equal(coordinationFields.length, 17);
   assert.equal(new Set(coordinationFields.map(([, column]) => column)).size, 17);
   const result = parseCoordination(valid);
@@ -41,7 +44,7 @@ test("invalid dates, missing required fields, ambiguous statuses and invalid cou
 });
 
 test("success/failure marks, filtered totals and CSV are based on independent records", () => {
-  const success = { id: 1, coordination_status: "نجح", ambulance_patients: 7, ambulance_companions: 7, vehicle_count: 7, notes: "=1+1" };
+  const success = { id: 1, result_description: "وصف تاريخي غير معروض", coordination_status: "نجح", ambulance_patients: 7, ambulance_companions: 7, vehicle_count: 7, notes: "=1+1" };
   const failure = { id: 2, coordination_status: "فشل", ambulance_patients: 1, bus_patients: 3, vehicle_count: 2, failure_reason: "سبب تجريبي" };
   assert.equal(coordinationCell(success, "success"), "✓");
   assert.equal(coordinationCell(success, "failure"), "");
@@ -50,6 +53,8 @@ test("success/failure marks, filtered totals and CSV are based on independent re
   const csv = coordinationCsv([success, failure]);
   assert.ok(csv.startsWith("\ufeff"));
   assert.ok(csv.includes("طلب التنسيق"));
+  assert.ok(!csv.includes("نتيجة التنسيق"));
+  assert.ok(!csv.includes("وصف تاريخي غير معروض"));
   assert.ok(csv.includes("سبب تجريبي"));
   assert.ok(csv.includes("'=1+1"));
 });
@@ -74,6 +79,7 @@ test("migration is additive; old records survive and all template fields can be 
   const changed = parseCoordination({ ...recordToCoordinationDraft(row), coordinationStatus: "فشل", failureReason: "تعذر التنفيذ" });
   db.prepare(`UPDATE coordinations SET ${columns.map(column => column + "=?").join(",")} WHERE id=?`).run(...changed.values, 2);
   assert.equal(db.prepare("SELECT failure_reason FROM coordinations WHERE id=2").get().failure_reason, "تعذر التنفيذ");
+  assert.equal(db.prepare("SELECT result_description FROM coordinations WHERE id=2").get().result_description, valid.resultDescription);
   assert.equal(db.prepare("SELECT COUNT(*) count FROM coordinations").get().count, 2);
   db.close();
 });

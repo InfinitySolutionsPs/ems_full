@@ -18,6 +18,8 @@ const localToday = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 const blankFilters = { from: "", to: "", agency: "all", nature: "all", status: "all", search: "" };
+const statusColumnIndex = coordinationColumns.findIndex(([, key]) => key === "success");
+const patientsColumnIndex = coordinationColumns.findIndex(([, key]) => key === "ambulance_patients");
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar"));
 
 // A styled, accessible replacement for the browser's native datalist.
@@ -156,7 +158,7 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
   const natures = useMemo(() => unique([...coordinationNatures, ...records.map(row => String(row.coordination_type || ""))]), [records]);
   const visibleRecords = useMemo(() => records.filter(row => {
     const date = String(row.coordination_date || "");
-    const matchesSearch = !filters.search.trim() || Object.values(row).some(value => String(value ?? "").toLowerCase().includes(filters.search.trim().toLowerCase()));
+    const matchesSearch = !filters.search.trim() || Object.entries(row).some(([key, value]) => key !== "result_description" && String(value ?? "").toLowerCase().includes(filters.search.trim().toLowerCase()));
     return (!filters.from || date >= filters.from) && (!filters.to || date <= filters.to) &&
       (filters.agency === "all" || row.coordinating_agency === filters.agency) &&
       (filters.nature === "all" || row.coordination_type === filters.nature) &&
@@ -225,8 +227,8 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
         required={options?.required} value={draft[key]} onChange={event => change(key, event.target.value)} />
     </label>
   );
-  const textarea = (key: keyof CoordinationDraft, label: string, options?: { disabled?: boolean; placeholder?: string }) => (
-    <label className="coordination-wide-field"><span>{label}</span><textarea rows={2} value={draft[key]} disabled={options?.disabled} placeholder={options?.placeholder} onChange={event => change(key, event.target.value)} /></label>
+  const textarea = (key: keyof CoordinationDraft, label: string, options?: { disabled?: boolean; placeholder?: string; fullWidth?: boolean }) => (
+    <label className={options?.fullWidth ? "coordination-full-field" : "coordination-wide-field"}><span>{label}</span><textarea rows={2} value={draft[key]} disabled={options?.disabled} placeholder={options?.placeholder} onChange={event => change(key, event.target.value)} /></label>
   );
 
   return <div className="page-stack manual-coordination-page">
@@ -248,8 +250,7 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
           {field("coordinates", "إحداثيات إن وجدت")}
           <CoordinationChoice label="طبيعة التنسيق" placeholder="اختر أو اكتب طبيعة التنسيق" value={draft.coordinationType} options={natures} onChange={value => change("coordinationType", value)} required disabled={saving} />
           <label><span>حالة التنسيق<em> *</em></span><select required value={draft.coordinationStatus} onChange={event => setDraft(previous => ({ ...previous, coordinationStatus: event.target.value, failureReason: event.target.value === "نجح" ? "" : previous.failureReason }))}><option value="">اختر الحالة</option>{coordinationStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
-          {textarea("resultDescription", "نتيجة التنسيق")}
-          {textarea("failureReason", "سبب الفشل", { disabled: draft.coordinationStatus !== "فشل", placeholder: draft.coordinationStatus === "فشل" ? "أدخل سبب الفشل" : "يُفعّل عند اختيار حالة فشل" })}
+          {textarea("failureReason", "سبب الفشل", { fullWidth: true, disabled: draft.coordinationStatus !== "فشل", placeholder: draft.coordinationStatus === "فشل" ? "أدخل سبب الفشل" : "يُفعّل عند اختيار حالة فشل" })}
         </div>
         <h4>الأعداد والمركبات المشاركة</h4>
         <div className="manual-coordination-fields">
@@ -297,9 +298,9 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
       <div className="table-wrap" tabIndex={0} aria-label="جدول التنسيقات المستقلة، قابل للتمرير أفقيًا">
         <table>
           <thead><tr>
-            {coordinationColumns.slice(0, 11).map(([label, key]) => <th key={key} scope="col" rowSpan={2}>{label}</th>)}
+            {coordinationColumns.slice(0, statusColumnIndex).map(([label, key]) => <th key={key} scope="col" rowSpan={2}>{label}</th>)}
             <th colSpan={2} scope="colgroup" className="coordination-status-group">حالة التنسيق</th>
-            {coordinationColumns.slice(13).map(([label, key]) => <th key={key} scope="col" rowSpan={2}>{label}</th>)}
+            {coordinationColumns.slice(statusColumnIndex + 2).map(([label, key]) => <th key={key} scope="col" rowSpan={2}>{label}</th>)}
             {canManage && <th scope="col" rowSpan={2}>الإجراء</th>}
           </tr><tr><th scope="col">نجح</th><th scope="col">فشل</th></tr></thead>
           <tbody>
@@ -312,7 +313,7 @@ export default function ManualCoordinationView({ canManage }: { canManage: boole
               </tr>)}
           </tbody>
           {!loading && !loadError && visibleRecords.length > 0 && <tfoot><tr>
-            <th colSpan={8} scope="row">الإجمالي حسب الفلاتر</th>
+            <th colSpan={patientsColumnIndex} scope="row">الإجمالي حسب الفلاتر</th>
             <td>{totals.patients}</td><td>{totals.companions}</td><td>{totals.busPatients}</td>
             <td>{totals.success}</td><td>{totals.failure}</td><td>—</td><td>{totals.vehicles}</td>
             <td colSpan={3 + Number(canManage)}>—</td>
