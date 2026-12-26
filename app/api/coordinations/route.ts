@@ -1,21 +1,10 @@
 import { env } from "@/lib/server-env";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess,hasPermission } from "@/lib/access";
-import { coordinationSeed } from "@/lib/coordination-seed";
-
-const insertSql = `INSERT OR IGNORE INTO coordinations
-(source_key,sequence_number,coordination_date,coordinating_agency,vehicle_count,coordination_type,result_description,ambulance_patients,ambulance_companions,bus_patients,coordination_status,participating_vehicles,notes_patients,notes_companions,notes_total,created_by)
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'excel-import')`;
-
-async function ensureHistoricalData() {
-  await env.DB.batch(
-    coordinationSeed.map((row) => env.DB.prepare(insertSql).bind(...row)),
-  );
-}
+import { coordinationFields, parseCoordination } from "@/lib/coordination-record";
 
 export async function GET(request: NextRequest) {
   const access=await getAccess(request);if(!hasPermission(access.profile,"coordination.view"))return NextResponse.json({error:"لا توجد صلاحية لعرض التنسيقات"},{status:403});
-  await ensureHistoricalData();
   const from = request.nextUrl.searchParams.get("from") || "1900-01-01";
   const to = request.nextUrl.searchParams.get("to") || "2999-12-31";
   const agency = request.nextUrl.searchParams.get("agency") || "all";
@@ -50,54 +39,52 @@ export async function GET(request: NextRequest) {
     agencies: agencies.results,
     types: types.results,
     timeline: timeline.results,
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
+
 export async function POST(request: NextRequest) {
+  return writeCoordination(request, false);
+}
+
+export async function PATCH(request: NextRequest) {
+  return writeCoordination(request, true);
+}
+
+const columns = coordinationFields.map(([, column]) => column);
+
+async function writeCoordination(request: NextRequest, editing: boolean) {
   const access = await getAccess(request);
-  if (
-    !hasPermission(access.profile,"coordination.manage")
-  )
-    return NextResponse.json(
-      { error: "لا تملك صلاحية إدخال التنسيقات" },
-      { status: 403 },
-    );
-  const b = (await request.json()) as Record<string, unknown>;
-  if (!b.coordinationDate || !b.coordinatingAgency || !b.coordinationType)
-    return NextResponse.json(
-      { error: "يرجى استكمال التاريخ والجهة وطبيعة التنسيق" },
-      { status: 400 },
-    );
-  const result = await env.DB.prepare(
-    `INSERT INTO coordinations
-    (coordination_date,coordinating_agency,vehicle_count,coordination_type,result_description,ambulance_patients,ambulance_companions,bus_patients,coordination_status,participating_vehicles,notes_patients,notes_companions,notes_total,notes,created_by)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  )
-    .bind(
-      b.coordinationDate,
-      b.coordinatingAgency,
-      Number(b.vehicleCount || 0),
-      b.coordinationType,
-      b.resultDescription || null,
-      Number(b.ambulancePatients || 0),
-      Number(b.ambulanceCompanions || 0),
-      Number(b.busPatients || 0),
-      b.coordinationStatus || "نجح",
-      b.participatingVehicles || null,
-      Number(b.notesPatients || 0),
-      Number(b.notesCompanions || 0),
-      Number(b.notesTotal || 0),
-      b.notes || null,
-      access.email,
-    )
-    .run();
-  await env.DB.prepare(
-    "INSERT INTO audit_logs (actor,action,entity_type,entity_id,details) VALUES (?,'create','coordination',?,'إضافة تنسيق')",
-  )
-    .bind(access.email, String(result.meta.last_row_id))
-    .run();
-  return NextResponse.json(
-    { ok: true, id: result.meta.last_row_id },
-    { status: 201 },
-  );
+  if (!hasPermission(access.profile, "coordination.manage")) {
+    return NextResponse.json({ error: "لا تملك صلاحية حفظ التنسيقات" }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const parsed = parseCoordination(body);
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const id = editing ? Number(body.id) : null;
+  if (editing && (!Number.isSafeInteger(id) || Number(id) < 1)) {
+    return NextResponse.json({ error: "رقم التنسيق غير صالح" }, { status: 400 });
+  }
+
+  try {
+    let recordId = id;
+    if (editing) {
+      const saved = await env.DB.prepare(
+        `UPDATE coordinations SET ${columns.map(column => column + "=?").join(",")},updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+      ).bind(...parsed.values, id).run();
+      if (!saved.meta.changes) return NextResponse.json({ error: "التنسيق غير موجود" }, { status: 404 });
+    } else {
+      const saved = await env.DB.prepare(
+        `INSERT INTO coordinations (${columns.join(",")},created_by) VALUES (${columns.map(() => "?").join(",")},?)`,
+      ).bind(...parsed.values, access.email).run();
+      recordId = saved.meta.last_row_id;
+    }
+    await env.DB.prepare(
+      "INSERT INTO audit_logs (actor,action,entity_type,entity_id,details) VALUES (?,?,'coordination',?,?)",
+    ).bind(access.email, editing ? "update" : "create", String(recordId), editing ? "تعديل تنسيق مستقل" : "إضافة تنسيق مستقل").run();
+    return NextResponse.json({ ok: true, id: recordId }, { status: editing ? 200 : 201 });
+  } catch (error) {
+    console.error("coordination save failed", error);
+    return NextResponse.json({ error: "تعذر حفظ التنسيق" }, { status: 500 });
+  }
 }

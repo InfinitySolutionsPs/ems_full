@@ -2952,3 +2952,73 @@ tbody tr:hover {
 .home-training-summary{padding:20px 22px;overflow:hidden}.home-training-summary>.panel-title{margin-bottom:14px}.home-training-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.home-training-cards article{min-width:0;display:grid;grid-template-columns:32px 1fr;align-items:center;column-gap:9px;padding:13px 14px;border:1px solid #e7e9ef;border-radius:14px;background:#fff}.home-training-cards svg{grid-row:1/3;width:30px;height:30px;padding:7px;border-radius:50%;background:#fff0f3;color:#c41734}.home-training-cards b{min-width:0;font-size:22px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.home-training-cards span{font-size:11px;color:#737d8b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi-copy,.kpi-value{min-width:0}.kpi-value{display:flex;align-items:baseline;gap:5px;max-width:100%;overflow:hidden}.kpi-value strong{min-width:0;max-width:100%;font-size:clamp(20px,2.5vw,34px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.03em}.kpi-value small{flex:0 0 auto;font-size:12px}@media(max-width:1100px){.home-training-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:700px){.home-training-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.home-training-cards{grid-template-columns:1fr}}
 
 .home-training-count{display:flex;align-items:center;gap:14px;min-height:82px;padding:16px 22px;overflow:hidden}.home-training-count-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:14px;background:#fff0f3;color:#c41734}.home-training-count-icon svg{width:24px;height:24px}.home-training-count div{display:flex;align-items:baseline;gap:10px;min-width:0}.home-training-count span{color:#687386;font-size:13px;font-weight:800;white-space:nowrap}.home-training-count strong{color:#202733;font-size:30px;line-height:1}.home-training-count small{margin-inline-start:auto;color:#8a93a0;font-size:11px;white-space:nowrap}.kpi-value strong{font-size:clamp(17px,1.9vw,27px)!important;letter-spacing:-.06em!important;transform:scaleX(.88);transform-origin:center;display:block;text-align:center;direction:ltr;unicode-bidi:plaintext}.kpi-green .kpi-value{justify-content:center}.kpi-green .kpi-value small{font-size:11px}@media(max-width:700px){.home-training-count{align-items:flex-start;flex-wrap:wrap}.home-training-count small{width:100%;margin-inline-start:60px}.home-training-count div{flex:1}.kpi-value strong{font-size:20px!important}}
+
+/* Coordination workspace: independent records and incident-linked records. */
+.coordination-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.coordination-tabs button {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 14px 16px; min-height: 52px; border-radius: 13px;
+  border: 1px solid var(--line); background: #fff; color: #596273;
+  font-weight: 800; font-size: 14px; cursor: pointer;
+}
+.coordination-tabs button svg { width: 19px; height: 19px; }
+.coordination-tabs button[data-state="active"] { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 4px 12px #c9143120; }
+.coordination-tabs button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.coordination-tab-content { min-width: 0; }
+.coordination-tab-content[data-state="inactive"] { display: none; }
+.manual-coordination-page { min-width: 0; }
+.manual-coordination-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 20px; }
+.manual-coordination-heading .panel-title { padding: 12px 0; flex: 1; }
+.manual-coordination-form { overflow: hidden; scroll-margin-top: 16px; }
+.manual-coordination-fieldset { border: none; margin: 0; min-width: 0; padding: 0 24px 22px; }
+.manual-coordination-fieldset h4 { margin: 18px 0 12px; color: #3f4856; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.manual-coordination-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.manual-coordination-fields label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; font-weight: 800; color: #596273; }
+.manual-coordination-fields label em { font-style: normal; color: var(--red); }
+.manual-coordination-fields input, .manual-coordination-fields select, .manual-coordination-fields textarea {
+  width: 100%; min-width: 0; height: 44px; border: 1px solid #dfe3e9; border-radius: 11px;
+  background: #fff; color: #303847; padding: 0 11px; font: inherit;
+}
+.manual-coordination-fields textarea { min-height: 72px; height: auto; resize: vertical; padding-block: 8px; }
+.manual-coordination-fields .coordination-wide-field { grid-column: span 2; }
+.manual-coordination-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.coordination-page .manual-coordination-filter > div:last-child { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; gap: 12px; }
+.coordination-page .manual-coordination-filter .panel-title { padding: 0 0 16px; }
+.coordination-page .manual-coordination-filter label input, .coordination-page .manual-coordination-filter label select { margin-top: 0; width: 100%; }
+.manual-coordination-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.coordination-page .manual-coordination-table { min-width: 0; max-width: 100%; padding-bottom: 14px; }
+.manual-coordination-table .table-wrap { max-width: 100%; overflow-x: auto; padding: 0 18px 6px; }
+.coordination-page .manual-coordination-table table { min-width: 2100px; table-layout: auto; }
+.coordination-page .manual-coordination-table th, .coordination-page .manual-coordination-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; min-width: 78px; }
+.coordination-page .manual-coordination-table td { max-width: 240px; line-height: 1.6; }
+.manual-coordination-table th { text-align: center; }
+.manual-coordination-table th.coordination-status-group { background: #f2e5e8; }
+.manual-coordination-table .coordination-cell-coordination_date, .manual-coordination-table .coordination-cell-coordinates, .manual-coordination-table .coordination-cell-participating_vehicles { direction: ltr; text-align: center; }
+.manual-coordination-table .coordination-cell-success, .manual-coordination-table .coordination-cell-failure, .manual-coordination-table .coordination-cell-ambulance_patients, .manual-coordination-table .coordination-cell-ambulance_companions, .manual-coordination-table .coordination-cell-bus_patients, .manual-coordination-table .coordination-cell-vehicle_count { text-align: center; }
+.manual-status { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; font-weight: 900; font-size: 17px; }
+.manual-status.success { color: #168044; background: #e6f6eb; }
+.manual-status.failure { color: #b91c35; background: #fff0f2; }
+.manual-coordination-table tfoot th, .manual-coordination-table tfoot td { background: #f8f8fa; text-align: center; font-weight: 800; border-top: 1px solid var(--line); }
+.manual-coordination-table .empty-state { text-align: right; position: sticky; right: 0; max-width: 400px; padding: 24px 0; }
+.manual-coordination-table > .pagination { padding-inline: 20px !important; }
+@media (max-width: 1100px) {
+  .manual-coordination-fields, .coordination-page .manual-coordination-filter > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .manual-coordination-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .coordination-tabs { gap: 6px; }
+  .coordination-tabs button { padding: 10px 6px; font-size: 12px; gap: 5px; }
+  .coordination-tabs button svg { width: 16px; height: 16px; }
+  .manual-coordination-fields, .coordination-page .manual-coordination-filter > div:last-child { grid-template-columns: minmax(0, 1fr); }
+  .manual-coordination-fields .coordination-wide-field { grid-column: auto; }
+  .manual-coordination-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .manual-coordination-fieldset { padding-inline: 16px; }
+  .manual-coordination-heading { padding-inline: 14px; }
+}

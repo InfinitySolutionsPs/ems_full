@@ -64,6 +64,13 @@
       "when": 1789366716913,
       "tag": "0008_mushy_vulture",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798281910882,
+      "tag": "0009_coordination_template_fields",
+      "breakpoints": true
     }
   ]
 }
